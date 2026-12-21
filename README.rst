@@ -53,13 +53,17 @@ only clone the repo and type make to get started. To build it completely:
 .. code:: bash
 
    make
+   make sdl
+   cd bin
+   ./apple2eg
+
 
 On most systems make should run ok.  If not check the Makefile for flags and
 syntax not permitted on your machine.  It may be necessary to specify a library 
 path and/or include path on some systems. (People who have an error with the
 beep() function please see the end of this document).
 
-Two files are needd for the emulator to run.  The first is a copy of the CDROM 
+Two files are needed for the emulator to run.  The first is a copy of the CDROM 
 from an enhanced //e.  (Note: ROMs from //c, unenhanced //e, and ][+ machines 
 will NOT work)  Instructions on preparing the file are included at the end of 
 this document, but a copy is included in the **disks** directory.  You must also 
@@ -73,6 +77,7 @@ You are now ready to run the emulator.  The syntax is as follows:
 .. code:: bash
 
 	apple2e [-t] [-s]
+
 
 Trace (-t) mode causes the state of the processor to be printed to the standard 
 error at the end of each 65C02 instruction. Silent (-s) mode defeats the 
@@ -88,7 +93,7 @@ power-up because of a patch placed in the ROMs to prevent complete auto-booting.
 .. note::
 
    To fix a booting problem the following patch is applied to the
-   CDROM after loading into memory.  FAB5:C1  This masks the emulated
+   CDROM file after loading into memory.  FAB5:C1  This masks the emulated
    drives from the slot searching code on cold boot.  The code checks
    for a C8 at this location before attempting to patch.
 
@@ -98,7 +103,7 @@ pr#7.  (Remember: DOS 3.3 commands are entered in UPPER CASE!!!)
 
 While the emulator is running ctrl-A may be used to access various features:
 
-- ctrl-A ctrl-A : Inputs a normal crtl-A
+- ctrl-A ctrl-A : Inputs a normal ctrl-A
 - ctrl-A d : Enters the debugger
 - ctrl-A 0 : Toggles the state of BUTTON0
 - ctrl-A 1 : Toggles the state of BUTTON1
@@ -337,14 +342,14 @@ curses version with the following additions:
 
 	4) Mousetext emulation.  The files pri.font and alt.font
 		describe the fonts used in the emulator in a simple
-		user-edittable format.
+		user-editable format.
 	
 	5) Arrow key emulation.  The arrow keys now work properly.
 
 	6) Access to the debugger.  The old debugger still exists in
 		this version of the simulator.  To access it you
 		press the F3 key.  You may then interact with the
-		debugger through the textport of the shell used to
+		debugger through the text port of the shell used to
 		launch the program.
 
 .. note::

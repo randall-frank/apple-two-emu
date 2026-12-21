@@ -808,7 +808,9 @@ void ChangeVID(void)
   ADDR addr;
   BYTE data;
 
+#ifndef USE_GL
   clear();
+#endif
   if (VID80 == 1)
   {
     rbank = 1;
