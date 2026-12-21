@@ -12,7 +12,7 @@ Simple Apple //e Emulator
 
 Overview
 --------
-In the 1980 I had been an avid Apple //e user and developer, writing a number
+In the 1980s I had been an avid Apple //e user and developer, writing a number
 of commercial applications and games.  By 1990, I was developing 3D graphics
 applications on Silicon Graphics and IBM RS/6000 workstations, having largely
 stopped using my Apple //e.  The workstations I was using were fairly capable
@@ -328,29 +328,29 @@ Apple //e simulator.
 The graphical version of the simulator has all the features of the
 curses version with the following additions:
 
-	1) Black and white HIRES graphics with support for page flipping
+1) Black and white HIRES graphics with support for page flipping
 
-	2) Color LORES graphics (page 1 only)
-	
-	3) Joystick emulation.  The position of the mouse pointer
-		within the emulation window is proportional to the
-		current position of the joystick.  The left mouse
-		button can be used to quickly center the joystick.
-		Joystick buttons are also emulated via the left and
-		center mouse buttons and by the F1 and F2 function
-		keys.
+2) Color LORES graphics (page 1 only)
 
-	4) Mousetext emulation.  The files pri.font and alt.font
-		describe the fonts used in the emulator in a simple
-		user-editable format.
-	
-	5) Arrow key emulation.  The arrow keys now work properly.
+3) Joystick emulation.  The position of the mouse pointer
+   within the emulation window is proportional to the
+   current position of the joystick.  The left mouse
+   button can be used to quickly center the joystick.
+   Joystick buttons are also emulated via the left and
+   center mouse buttons and by the F1 and F2 function
+   keys.
 
-	6) Access to the debugger.  The old debugger still exists in
-		this version of the simulator.  To access it you
-		press the F3 key.  You may then interact with the
-		debugger through the text port of the shell used to
-		launch the program.
+4) Mousetext emulation.  The files pri.font and alt.font
+   describe the fonts used in the emulator in a simple
+   user-editable format.
+
+5) Arrow key emulation.  The arrow keys now work properly.
+
+6) Access to the debugger.  The old debugger still exists in
+   this version of the simulator.  To access it you
+   press the F3 key.  You may then interact with the
+   debugger through the text port of the shell used to
+   launch the program.
 
 .. note::
 
