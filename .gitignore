@@ -36,6 +36,9 @@
 *.x86_64
 *.hex
 
+# Temp files
+src/graphics_fonts.c
+
 # Debug files
 *.dSYM/
 *.su
@@ -56,4 +59,12 @@ dkms.conf
 
 # tools
 venv/
+uenv/
+.venv/
 .vscode/
+
+# SCons build artifacts
+.sconsign.dblite
+build/
+.sconf_temp/
+bin/

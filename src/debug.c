@@ -808,6 +808,7 @@ void DebuggerHelp(void)
 
 void Debugger(void)
 {
+  int scancnt;
   int done = 0;
   FILE *out = stdout;
   char buffer[255];
@@ -839,7 +840,7 @@ void Debugger(void)
   {
     (void)DBG_PRINT("DBG> ");
     DBG_REFRESH();
-    DBG_GETSTR(buffer);
+    scancnt = DBG_GETSTR(buffer);
 
     switch (buffer[0])
     {
@@ -862,7 +863,7 @@ void Debugger(void)
 
       (void)DBG_PRINT("Filename: ");
       DBG_REFRESH();
-      DBG_GETSTR(buffer);
+      scancnt = DBG_GETSTR(buffer);
       if ((fp = fopen(buffer, "r")) == NULL)
         break;
       while ((ch = fgetc(fp)) != EOF)
@@ -881,13 +882,13 @@ void Debugger(void)
 
       (void)DBG_PRINT("New floppy filename: ");
       DBG_REFRESH();
-      DBG_GETSTR(buffer);
+      scancnt = DBG_GETSTR(buffer);
       if ((fnew = fopen(buffer, "r+")) == NULL)
         break;
       (void)fclose(fnew);
       (void)DBG_PRINT("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
       DBG_REFRESH();
-      DBG_GETSTR(bf);
+      scancnt = DBG_GETSTR(bf);
       if (bf[0] == '1')
       {
         (void)fclose(disk1);
@@ -925,7 +926,7 @@ void Debugger(void)
     case 't': /* trace file */
       (void)DBG_PRINT("Filename: ");
       DBG_REFRESH();
-      DBG_GETSTR(buffer);
+      scancnt = DBG_GETSTR(buffer);
       if ((DebugFile = fopen(buffer, "w")) == NULL)
         break;
       DebugTrace = 1;

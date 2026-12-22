@@ -25,7 +25,8 @@ COMMON_SRC = main.c 6502.c mega2.c debug.c extras.c
 GL_SRC     = graphics.c
 
 OBJ        = main.o 6502.o mega2.o debug.o extras.o
-GL_OBJ     = main_gl.o 6502_gl.o mega2_gl.o debug_gl.o extras_gl.o graphics_gl.o
+GL_OBJ     = main_gl.o 6502_gl.o mega2_gl.o debug_gl.o extras_gl.o \
+			graphics_gl.o graphics_fonts.o
 
 .PHONY: all curses sdl clean info
 
@@ -48,7 +49,6 @@ apple2e: $(OBJ)
 apple2eg: $(GL_OBJ)
 	$(CC) $(GL_OPT) -o apple2eg $(GL_OBJ) $(GL_LIB)
 	strip $@
-	cp $@ pri.font alt.font ../bin
 
 all: apple2e apple2eg
 
@@ -77,6 +77,13 @@ extras_gl.o: extras.c apple.h
 	$(CC) -c $(GL_OPT) -DUSE_GL -o extras_gl.o extras.c
 graphics_gl.o: graphics_sdl.c apple.h
 	$(CC) -c $(GL_OPT) -DUSE_GL -o graphics_gl.o graphics_sdl.c
+graphics_fonts.o: graphics_fonts.c
+	$(CC) -c $(GL_OPT) -DUSE_GL -o graphics_fonts.o graphics_fonts.c
+
+graphics_fonts.c: pri.font alt.font build_font.c
+	$(CC) build_font.c -o build_font
+	./build_font
+	rm build_font
 
 clean:
-	rm -f *.obj *.o apple2e apple2eg
+	rm -f *.obj *.o apple2e apple2eg graphics_fonts.c

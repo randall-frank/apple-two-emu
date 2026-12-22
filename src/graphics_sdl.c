@@ -35,8 +35,8 @@
 short tpage[SCREEN];
 short hgr1[SCREEN];
 short hgr2[SCREEN];
-short pri_charset[256][56];
-short alt_charset[256][56];
+extern short pri_charset[256][56];
+extern short alt_charset[256][56];
 int   hgr_tab[8192];
 
 /* Apple //e lo-res color index -> IrisGL colormap index mapping */
@@ -103,65 +103,6 @@ static void shutdown_graphics(void)
     }
 
     SDL_Quit();
-}
-
-static void load_font(const char *filename, short charset[256][56])
-{
-    FILE *fp;
-    int y, x, y1, y2, ys;
-    short yr;
-    char temp[50];
-
-    fp = fopen(filename, "r");
-    if (fp == NULL) {
-        fprintf(stderr, "Unable to open font file: %s\n", filename);
-        exit(1);
-    }
-
-    for (y = 0; y <= 255; y++) { /* for each of 256 chars */
-        if (fscanf(fp, "%d", &y1) != 1 || y1 != y) {
-            fprintf(stderr, "Invalid font file format: %s (expected %d)\n",
-                    filename, y);
-            fclose(fp);
-            exit(1);
-        }
-        y2 = 0;
-        for (x = 0; x <= 7; x++) { /* for each of 8 lines */
-            if (fscanf(fp, "%49s", temp) != 1) {
-                fprintf(stderr, "Unexpected EOF in font file: %s\n", filename);
-                fclose(fp);
-                exit(1);
-            }
-            for (ys = 0; ys <= 6; ys++) { /* for each of 7 pixels */
-                switch (temp[ys]) {
-                case '_':
-                    yr = 0;
-                    break;
-                case 'X':
-                    yr = 7;
-                    break;
-                case 'i':
-                    yr = 7;
-                    break;
-                case 'I':
-                    yr = 0;
-                    break;
-                case 'f':
-                    yr = 4;
-                    break;
-                case 'F':
-                    yr = 3;
-                    break;
-                default:
-                    yr = 0;
-                    break;
-                }
-                charset[y1][y2++] = yr;
-            }
-        }
-    }
-
-    fclose(fp);
 }
 
 static void init_audio(void)
@@ -262,10 +203,6 @@ static void render_screen(void)
 void init_graphics(void)
 {
     int x, y, y1, yr, y2, ys, addr;
-
-    /* Read the primary and alternate character sets */
-    load_font("pri.font", pri_charset);
-    load_font("alt.font", alt_charset);
 
     /* Initialize SDL2 (audio is optional) */
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {

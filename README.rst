@@ -1,9 +1,13 @@
-Simple Apple //e Emulator
-=========================
-|MIT| 
+Simple 1990s Apple //e Emulator
+===============================
+|MIT| |SCONS|
 
 .. |MIT| image:: https://img.shields.io/badge/License-MIT-yellow.svg
    :target: https://opensource.org/licenses/MIT
+
+.. |SCONS| image:: https://img.shields.io/badge/SCONS-red.svg
+   :target: https://scons.org
+
 
 .. image:: banner.png
    :alt: Splash screen banner
@@ -12,35 +16,36 @@ Simple Apple //e Emulator
 
 Overview
 --------
-In the 1980s I had been an avid Apple //e user and developer, writing a number
-of commercial applications and games.  By 1990, I was developing 3D graphics
-applications on Silicon Graphics and IBM RS/6000 workstations, having largely
-stopped using my Apple //e.  The workstations I was using were fairly capable
-machines and I mused that an Apple //e emulator might actually run fast enough
-on such machines to be usable.  Moreover, it just sounded like fun.  One day 
-I came across some 6502 emulation code from Ben Koning and I spent a couple
-of weekends trying to get an emulator up and running.
+In the 1980s the author had been an avid Apple //e user and developer.
+By 1990, he was developing 3D graphics applications on Silicon Graphics and 
+IBM RS/6000 workstations, having basically stopped using the Apple //e.  
+These workstations were fairly capable machines that might be capable 
+of running an Apple //e emulator run fast enough to be usable.  It also
+just sounded like fun.  One day he came across some 6502 emulation code 
+from Ben Koning and spent a couple of weekends getting an emulator up and 
+running.
 
-In 1990 I released a simple curses-based emulator that could run things
-like AppleWorks to Usenet.  The 4D120GTX came in and I got a graphics version
-up and running using IrisGL on that system (as well as some other IrisGL
+In 1990 the source code to simple curses-based emulator that could run things
+like AppleWorks was released to Usenet.  A 4D120GTX came in and a graphics version
+was written using IrisGL on that system (as well as some other IrisGL
 machines we had in the office).  That version (2.0) was posted to Usenet in 1992.
 
-Many years later I retired and noticed those original sources on Asimov. 
+36 years later the author retired and noticed those original sources on Asimov. 
 Humorously, they still pretty much compiled and ran.  The refreshed sources
-are included in this repo.
+are included in this repo.  The original IrisGL was converted over to SDL2
+to modernize the graphics version.
 
 Details
 -------
-Note: this is by no means a complete emulator.  It does not emulate sound,
+This is by no means a complete emulator.  It does not emulate sound,
 exact timing and only emulate disk drives by intercepting block level I/O
-(e.g. RWTS and ProDOS drivers).  It is more of an interesting toy IMHO.
+(e.g. RWTS and ProDOS drivers).  It is more of an interesting toy.
 
 
-Original Documentation
-----------------------
+From the Original Documentation
+-------------------------------
 
-This software package is an  Apple //e emulator.  Emulation includes the 65C02 
+This software package is an Apple //e emulator.  Emulation includes the 65C02 
 and an extended 80 column video card.  Dos 3.3 and ProDOS are supported.  The 
 emulator uses the curses package for display.
 
@@ -52,7 +57,6 @@ only clone the repo and type make to get started. To build it completely:
 
 .. code:: bash
 
-   make
    make sdl
    cd bin
    ./apple2eg
@@ -60,12 +64,12 @@ only clone the repo and type make to get started. To build it completely:
 
 On most systems make should run ok.  If not check the Makefile for flags and
 syntax not permitted on your machine.  It may be necessary to specify a library 
-path and/or include path on some systems. (People who have an error with the
-beep() function please see the end of this document).
+path and/or include path on some systems.  People who have an error with the
+beep() function please see the end of this document.
 
 Two files are needed for the emulator to run.  The first is a copy of the CDROM 
-from an enhanced //e.  (Note: ROMs from //c, unenhanced //e, and ][+ machines 
-will NOT work)  Instructions on preparing the file are included at the end of 
+from an enhanced //e.  ROMs from //c, unenhanced //e, and ][+ machines 
+will NOT work.  Instructions on preparing the files are included at the end of 
 this document, but a copy is included in the **disks** directory.  You must also 
 provide a copy of the file PRODOS from any bootable PRODOS disk.  This must be 
 a binary copy off a booting PRODOS disk transferred to the UNIX machine and 
@@ -99,7 +103,7 @@ power-up because of a patch placed in the ROMs to prevent complete auto-booting.
 
 
 Once in the emulator, to start DOS 3.3 you type: pr#6  to start PRODOS you type 
-pr#7.  (Remember: DOS 3.3 commands are entered in UPPER CASE!!!)
+pr#7.  Remember: DOS 3.3 commands are entered in UPPER CASE!!!
 
 While the emulator is running ctrl-A may be used to access various features:
 
@@ -164,7 +168,7 @@ included program will also convert PRODOS disks into UNIX files.
 ^^^^^^^^^^^^^
 The system will be a 128k //e with an 80col card in slot3 and some combination 
 of drives in slots 5, 6 and 7. Apple keys are emulated as well as most of the 
-soft switches (see mega2.c)  Note: the VBL bit is emulated as a random number and 
+soft switches (see mega2.c)  The VBL bit is emulated as a random number and 
 the paddles are NOT currently emulated in the curses version. PR#3 will startup 
 80 columns also.  (Note: PRs emulations are actually checks of the PC going to 
 Cx000 so the monitor ctrl-p and Cx000g will work to boot an operating system.)
@@ -173,26 +177,25 @@ didn't like the idea of timing out ESC sequences).  Thus for a back-arrow you
 would type ctrl-h,  for a forward arrow type ctrl-u, for a down arrow type ctrl-
 j and for an up arrow type ctrl-k.  As mentioned earlier, since there is no 
 'universal' method for looking at 'meta' keys you must toggle the apple keys on 
-and off using a ctrl-d 1/0 sequence.  (Note:in the graphics version this is no 
+and off using a ctrl-d 1/0 sequence.  In the graphics version this is no 
 longer necessary as the arrow keys are mapped correctly and mouse buttons map to
-the apple keys.)
+the apple keys.
 
 Obtain the needed CDROM and PRODOS files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-1) Boot your //e into PRODOS
-2) Get the CDROM file with the following commands:
+   1) Boot your //e into PRODOS
+   2) Get the CDROM file with the following commands:
 
-   .. code::
+      .. code::
 
-      ] call -151
-      * c007:0
-      * 2100<c100.ffffm
-      * c006:0
-      * bsave cdrom,a$2100,l$3f00
+         ] call -151
+         * c007:0
+         * 2100<c100.ffffm
+         * c006:0
+         * bsave cdrom,a$2100,l$3f00
 
-
-3) Use you favorite modem program to transfer the files 'cdrom' and 'prodos' as 
-binary data onto the UNIX system.
+   3) Use you favorite modem program to transfer the files 'cdrom' and 'prodos' as 
+      binary data onto the host system.
 
 To convert a 5.25 disk for use under the emulator
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -200,18 +203,19 @@ To convert a 5.25 disk into the proper UNIX file format you need to run the
 following program.  This program works for both DOS 3.3 and PRODOS disks but 
 runs under PRODOS.  Note: the file generated by this program is 143360 bytes 
 long and will NOT fit on a standard 5.25 disk.  You must select an output path 
-onto a device with at least that much free space for this program to work.  (One
+onto a device with at least that much free space for this program to work.  One
 could rewrite the program to output several smaller files however to bypass this
-problem.)  Once you have the 143360 byte file you need only transfer the file as
+problem.  Once you have the 143360 byte file you need only transfer the file as
 binary data onto the UNIX system and name the file the same as one of the disk 
 drive files.  For example: to get Appleworks running you would run the program 
 on both sides of the Appleworks disk and upload the files to your UNIX box.  
 Then rename the files 's5d1' and 's5d2'.  Boot the emulator into PRODOS and 
-Appleworks is at your command from disks in slot 5.  (Since s7d2 is a larger 
-volume I recommend copying all the necessary Appleworks files from the slot 5 
-disks to that disk using Copy //+ or the Filer and running Appleworks from 
+Appleworks is at your command from disks in slot 5.  
+
+Since s7d2 is a larger  volume I recommend copying all the necessary Appleworks files 
+from the slot 5 disks to that disk using Copy //+ or the Filer and running Appleworks from 
 there. Note: this copy procedure is done from within the emulator. It is not a 
-UNIX command.)  
+UNIX command.
 
 Here is the source to the disk conversion program (again this is PRODOS code):
 
@@ -380,6 +384,16 @@ noise(TIMER0,x) call.  This should not be necessary as I set the
 value on one of the slower GL bit blasting machine.  I
 do have a couple of ideas on how to improve this but this design
 is all I have time for right now :).
+
+
+TODO
+----
+
+- Rework the SDL implemention to use threads
+- Add color and prehaps DHGR support to SDL version
+- Add more key support (e.g. oa, ca, quit, etc) SDL and maybe ncurses
+- Commit to the SCONS build system
+
 
 License
 -------
