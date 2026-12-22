@@ -12,13 +12,20 @@ void doclock(void)
 
 	t1 = time(NULL);
 	t2 = localtime(&t1);
-	/* convert into prodos form */
 
+	/* convert into prodos form */
 	MMemory[0xBF92] = t2->tm_min & 0xff;
 	MMemory[0xBF93] = t2->tm_hour & 0xff;
-
+    /* Y2K issue */
+	int year = t2->tm_year + 1900;
+	/* ProDOS has two separate year ranges... */
+	if (year >= 2000) {
+		year -= 2000;
+	} else {
+		year -= 1940;
+	}
 	MMemory[0xBF90] = ((t2->tm_mday) + 32 * (t2->tm_mon + 1)) & 0xff;
-	MMemory[0xBF91] = ((t2->tm_year * 2) + (t2->tm_mon / 8)) & 0xff;
+	MMemory[0xBF91] = ((year * 2) + (t2->tm_mon / 8)) & 0xff;
 #endif
 	return;
 }

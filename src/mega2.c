@@ -1058,8 +1058,9 @@ void ProWrite(int drive, int slot)
   (void)fseek(disk, (long)(block * 512), 0);
 
   for (i = 0; i < 512; i++)
+  {
     buffer[i] = MegaGetMem(buf + i);
-
+  }
   (void)fwrite((char *)buffer, 1, 512, disk);
   _setC_(0); /* CLC */
   A = 0;
@@ -1117,20 +1118,25 @@ void prodos(void)
   }
 }
 
+static int dos33_interleave[16] = {
+#if 1
+  0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
+  0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf 
+#else
+  0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+#endif
+};
+
+
 void bootdos33(void)
 {
-  /* patched for interleaving change... */
-  static int interleave[16] = {
-      0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
-      0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf};
-
   int addr, byte, i;
 
   addr = 0xb600;
   i = 0;
   for (i = 0; i <= 9; i++)
   { /* sectors 0-9 */
-    (void)fseek(s6d1, interleave[i] * 256L, 0);
+    (void)fseek(s6d1, dos33_interleave[i] * 256L, 0);
     for (byte = 0; byte <= 255; byte++)
       MMemory[addr++] = fgetc(s6d1);
   }
@@ -1160,11 +1166,7 @@ void bootprodos(void)
 
 void dos33(void)
 {
-  /* dos emulation routine
-   */
-  static int interleave[16] = {
-      0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
-      0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf};
+  /* dos emulation routine (RWTS) */
 
   int ad;                                      /* address temp var */
   int slot, drive, volume, sector, track, cmd; /* RWTS parameters */
@@ -1185,7 +1187,7 @@ void dos33(void)
   drive = MegaGetMem(ad + 2);
   volume = MegaGetMem(ad + 3);
   track = MegaGetMem(ad + 4);
-  sector = interleave[MegaGetMem(ad + 5)];
+  sector = dos33_interleave[MegaGetMem(ad + 5)];
   dest = MegaGetMem(ad + 8) + (MegaGetMem(ad + 9) * 256);
   bytes = MegaGetMem(ad + 11);
   if (bytes == 0)

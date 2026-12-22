@@ -16,20 +16,20 @@
 #include <SDL2/SDL.h>
 
 /* Display geometry */
-#define SCREEN_W   560
-#define SCREEN_H   192
-#define WIN_W      560
-#define WIN_H      384
-#define SCREEN     (SCREEN_W * SCREEN_H)  /* 107520 */
+#define SCREEN_W 560
+#define SCREEN_H 192
+#define WIN_W 560
+#define WIN_H 384
+#define SCREEN (SCREEN_W * SCREEN_H) /* 107520 */
 
 /* Target redraw interval (~60 Hz) */
 #define REFRESH_INTERVAL_MS 16
 
 /* Simple speaker beep parameters */
 #define BEEP_SAMPLE_RATE 22050
-#define BEEP_FREQ_HZ     1000
+#define BEEP_FREQ_HZ 1000
 #define BEEP_DURATION_MS 80
-#define BEEP_SAMPLES     ((BEEP_SAMPLE_RATE * BEEP_DURATION_MS) / 1000)
+#define BEEP_SAMPLES ((BEEP_SAMPLE_RATE * BEEP_DURATION_MS) / 1000)
 
 /* Exported graphics globals (matching apple.h) */
 short tpage[SCREEN];
@@ -37,12 +37,11 @@ short hgr1[SCREEN];
 short hgr2[SCREEN];
 extern short pri_charset[256][56];
 extern short alt_charset[256][56];
-int   hgr_tab[8192];
+int hgr_tab[8192];
 
 /* Apple //e lo-res color index -> IrisGL colormap index mapping */
 static const short Lres[16] = {
-    0, 1, 4, 13, 2, 15, 14, 12, 11, 9, 8, 5, 10, 3, 6, 7
-};
+    0, 1, 4, 13, 2, 15, 14, 12, 11, 9, 8, 5, 10, 3, 6, 7};
 
 /*
  * ARGB8888 palette indexed by IrisGL colormap index (0..15).
@@ -69,14 +68,14 @@ static const Uint32 palette[16] = {
 };
 
 /* SDL2 state */
-static SDL_Window       *window      = NULL;
-static SDL_Renderer     *renderer    = NULL;
-static SDL_Texture      *texture     = NULL;
-static SDL_AudioDeviceID audio_dev   = 0;
-static Sint16            beep_buf[BEEP_SAMPLES];
-static Uint32            framebuffer[SCREEN];
-static Uint32            last_refresh = 0;
-static int               gr_initialized = 0;
+static SDL_Window *window = NULL;
+static SDL_Renderer *renderer = NULL;
+static SDL_Texture *texture = NULL;
+static SDL_AudioDeviceID audio_dev = 0;
+static Sint16 beep_buf[BEEP_SAMPLES];
+static Uint32 framebuffer[SCREEN];
+static Uint32 last_refresh = 0;
+static int gr_initialized = 0;
 
 static void shutdown_graphics(void)
 {
@@ -85,19 +84,23 @@ static void shutdown_graphics(void)
 
     gr_initialized = 0;
 
-    if (audio_dev != 0) {
+    if (audio_dev != 0)
+    {
         SDL_CloseAudioDevice(audio_dev);
         audio_dev = 0;
     }
-    if (texture != NULL) {
+    if (texture != NULL)
+    {
         SDL_DestroyTexture(texture);
         texture = NULL;
     }
-    if (renderer != NULL) {
+    if (renderer != NULL)
+    {
         SDL_DestroyRenderer(renderer);
         renderer = NULL;
     }
-    if (window != NULL) {
+    if (window != NULL)
+    {
         SDL_DestroyWindow(window);
         window = NULL;
     }
@@ -114,29 +117,35 @@ static void init_audio(void)
     if (half_period < 1)
         half_period = 1;
 
-    for (i = 0; i < BEEP_SAMPLES; i++) {
+    for (i = 0; i < BEEP_SAMPLES; i++)
+    {
         beep_buf[i] = ((i / half_period) & 1) ? 4096 : -4096;
     }
 
     SDL_zero(want);
-    want.freq     = BEEP_SAMPLE_RATE;
-    want.format   = AUDIO_S16SYS;
+    want.freq = BEEP_SAMPLE_RATE;
+    want.format = AUDIO_S16SYS;
     want.channels = 1;
-    want.samples  = 512;
+    want.samples = 512;
 
     audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
-    if (audio_dev != 0) {
+    if (audio_dev != 0)
+    {
         SDL_PauseAudioDevice(audio_dev, 0);
     }
 }
 
 void makenoise(void)
 {
-    if (audio_dev != 0) {
-        if (SDL_GetQueuedAudioSize(audio_dev) < (Uint32)(sizeof(beep_buf) * 2)) {
+    if (audio_dev != 0)
+    {
+        if (SDL_GetQueuedAudioSize(audio_dev) < (Uint32)(sizeof(beep_buf) * 2))
+        {
             SDL_QueueAudio(audio_dev, beep_buf, sizeof(beep_buf));
         }
-    } else {
+    }
+    else
+    {
         putchar('\a');
         fflush(stdout);
     }
@@ -152,43 +161,56 @@ static void render_screen(void)
     if (renderer == NULL || texture == NULL)
         return;
 
-    if ((TEXT != 0) || (HIRES == 0)) {
+    if ((TEXT != 0) || (HIRES == 0))
+    {
         /* TEXT and LORES */
-        for (dst_y = 0; dst_y < SCREEN_H; dst_y++) {
-            src_y   = (SCREEN_H - 1) - dst_y;
+        for (dst_y = 0; dst_y < SCREEN_H; dst_y++)
+        {
+            src_y = (SCREEN_H - 1) - dst_y;
             src_row = &tpage[src_y * SCREEN_W];
             dst_row = &framebuffer[dst_y * SCREEN_W];
-            for (x = 0; x < SCREEN_W; x++) {
+            for (x = 0; x < SCREEN_W; x++)
+            {
                 dst_row[x] = palette[src_row[x] & 0x0F];
             }
         }
-    } else if (MIXED) {
+    }
+    else if (MIXED)
+    {
         /* Top 160 scanlines from active HGR page, bottom 32 from tpage */
         hgr_buf = PAGE2 ? hgr2 : hgr1;
-        for (dst_y = 0; dst_y < 160; dst_y++) {
-            src_y   = (SCREEN_H - 1) - dst_y;
+        for (dst_y = 0; dst_y < 160; dst_y++)
+        {
+            src_y = (SCREEN_H - 1) - dst_y;
             src_row = &hgr_buf[src_y * SCREEN_W];
             dst_row = &framebuffer[dst_y * SCREEN_W];
-            for (x = 0; x < SCREEN_W; x++) {
+            for (x = 0; x < SCREEN_W; x++)
+            {
                 dst_row[x] = palette[src_row[x] & 0x0F];
             }
         }
-        for (dst_y = 160; dst_y < SCREEN_H; dst_y++) {
-            src_y   = (SCREEN_H - 1) - dst_y;
+        for (dst_y = 160; dst_y < SCREEN_H; dst_y++)
+        {
+            src_y = (SCREEN_H - 1) - dst_y;
             src_row = &tpage[src_y * SCREEN_W];
             dst_row = &framebuffer[dst_y * SCREEN_W];
-            for (x = 0; x < SCREEN_W; x++) {
+            for (x = 0; x < SCREEN_W; x++)
+            {
                 dst_row[x] = palette[src_row[x] & 0x0F];
             }
         }
-    } else {
+    }
+    else
+    {
         /* Full-screen HGR */
         hgr_buf = PAGE2 ? hgr2 : hgr1;
-        for (dst_y = 0; dst_y < SCREEN_H; dst_y++) {
-            src_y   = (SCREEN_H - 1) - dst_y;
+        for (dst_y = 0; dst_y < SCREEN_H; dst_y++)
+        {
+            src_y = (SCREEN_H - 1) - dst_y;
             src_row = &hgr_buf[src_y * SCREEN_W];
             dst_row = &framebuffer[dst_y * SCREEN_W];
-            for (x = 0; x < SCREEN_W; x++) {
+            for (x = 0; x < SCREEN_W; x++)
+            {
                 dst_row[x] = palette[src_row[x] & 0x0F];
             }
         }
@@ -205,8 +227,10 @@ void init_graphics(void)
     int x, y, y1, yr, y2, ys, addr;
 
     /* Initialize SDL2 (audio is optional) */
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
-        if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0)
+    {
+        if (SDL_Init(SDL_INIT_VIDEO) != 0)
+        {
             fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
             exit(1);
         }
@@ -217,7 +241,8 @@ void init_graphics(void)
                               SDL_WINDOWPOS_UNDEFINED,
                               WIN_W, WIN_H,
                               SDL_WINDOW_RESIZABLE);
-    if (window == NULL) {
+    if (window == NULL)
+    {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
         exit(1);
@@ -225,11 +250,13 @@ void init_graphics(void)
 
     renderer = SDL_CreateRenderer(window, -1,
                                   SDL_RENDERER_ACCELERATED |
-                                  SDL_RENDERER_PRESENTVSYNC);
-    if (renderer == NULL) {
+                                      SDL_RENDERER_PRESENTVSYNC);
+    if (renderer == NULL)
+    {
         renderer = SDL_CreateRenderer(window, -1, 0);
     }
-    if (renderer == NULL) {
+    if (renderer == NULL)
+    {
         fprintf(stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError());
         SDL_DestroyWindow(window);
         window = NULL;
@@ -244,7 +271,8 @@ void init_graphics(void)
                                 SDL_PIXELFORMAT_ARGB8888,
                                 SDL_TEXTUREACCESS_STREAMING,
                                 SCREEN_W, SCREEN_H);
-    if (texture == NULL) {
+    if (texture == NULL)
+    {
         fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
@@ -254,21 +282,25 @@ void init_graphics(void)
         exit(1);
     }
 
-    if (SDL_WasInit(SDL_INIT_AUDIO) != 0) {
+    if (SDL_WasInit(SDL_INIT_AUDIO) != 0)
+    {
         init_audio();
     }
 
     /* Set up the HGR lookup table (bottom-up layout matching graphics.c) */
-    for (x = 0; x < 8192; x++) {
+    for (x = 0; x < 8192; x++)
+    {
         hgr_tab[x] = -1; /* prime holes */
     }
-    for (y = 0; y < SCREEN_H; y++) {
+    for (y = 0; y < SCREEN_H; y++)
+    {
         y1 = y / 8;
         yr = y - (y1 * 8);
         y2 = y1 / 8;
         ys = y1 - (y2 * 8);
         addr = (y2 * 40) + (ys * 128) + (yr * 1024);
-        for (x = 0; x < 40; x++) {
+        for (x = 0; x < 40; x++)
+        {
             hgr_tab[addr + x] = (((SCREEN_H - 1) - y) * SCREEN_W) + (x * 14);
         }
     }
@@ -286,15 +318,18 @@ void init_graphics(void)
 static void handle_keydown(const SDL_KeyboardEvent *key)
 {
     SDL_Keycode sym = key->keysym.sym;
-    Uint16 mod      = key->keysym.mod;
+    Uint16 mod = key->keysym.mod;
 
     /* Ctrl combinations produce ASCII control codes (0x00..0x1F) */
-    if ((mod & KMOD_CTRL) != 0) {
-        if (sym >= SDLK_a && sym <= SDLK_z) {
+    if ((mod & KMOD_CTRL) != 0)
+    {
+        if (sym >= SDLK_a && sym <= SDLK_z)
+        {
             MegaLastKey = (BYTE)((sym - SDLK_a + 1) | 0x80);
             return;
         }
-        switch (sym) {
+        switch (sym)
+        {
         case SDLK_2:
         case SDLK_AT:
             MegaLastKey = 0x00 | 0x80;
@@ -321,7 +356,8 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
         }
     }
 
-    switch (sym) {
+    switch (sym)
+    {
     case SDLK_F3:
         MegaQuitDetect = 1;
         break;
@@ -365,8 +401,10 @@ void do_event(void)
     if (!gr_initialized)
         return;
 
-    while (SDL_PollEvent(&ev)) {
-        switch (ev.type) {
+    while (SDL_PollEvent(&ev))
+    {
+        switch (ev.type)
+        {
         case SDL_QUIT:
             shutdown_graphics();
             exit(0);
@@ -375,15 +413,18 @@ void do_event(void)
         case SDL_WINDOWEVENT:
             if (ev.window.event == SDL_WINDOWEVENT_EXPOSED ||
                 ev.window.event == SDL_WINDOWEVENT_RESIZED ||
-                ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+                ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+            {
                 needs_redraw = 1;
             }
             break;
 
         case SDL_TEXTINPUT:
-            if ((SDL_GetModState() & KMOD_CTRL) == 0) {
+            if ((SDL_GetModState() & KMOD_CTRL) == 0)
+            {
                 unsigned char ch = (unsigned char)ev.text.text[0];
-                if (ch >= 0x20 && ch < 0x7f) {
+                if (ch >= 0x20 && ch < 0x7f)
+                {
                     MegaLastKey = (BYTE)(ch | 0x80);
                 }
             }
@@ -394,7 +435,8 @@ void do_event(void)
             break;
 
         case SDL_MOUSEBUTTONDOWN:
-            if (ev.button.button == SDL_BUTTON_RIGHT) {
+            if (ev.button.button == SDL_BUTTON_MIDDLE)
+            {
                 int w, h;
                 SDL_GetWindowSize(window, &w, &h);
                 SDL_WarpMouseInWindow(window, w / 2, h / 2);
@@ -407,7 +449,8 @@ void do_event(void)
     }
 
     now = SDL_GetTicks();
-    if (needs_redraw || (Uint32)(now - last_refresh) >= REFRESH_INTERVAL_MS) {
+    if (needs_redraw || (Uint32)(now - last_refresh) >= REFRESH_INTERVAL_MS)
+    {
         render_screen();
         last_refresh = now;
     }
@@ -422,15 +465,16 @@ int grBUTTON(ADDR addr)
         return 0;
 
     mbuttons = SDL_GetMouseState(NULL, NULL);
-    keys     = SDL_GetKeyboardState(NULL);
+    keys = SDL_GetKeyboardState(NULL);
 
-    switch (addr & 0xff) {
+    switch (addr & 0xff)
+    {
     case 0x61:
         return (((mbuttons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0) ||
-                (keys[SDL_SCANCODE_F1] != 0));
+                (keys[SDL_SCANCODE_LALT] != 0));
     case 0x62:
-        return (((mbuttons & SDL_BUTTON(SDL_BUTTON_MIDDLE)) != 0) ||
-                (keys[SDL_SCANCODE_F2] != 0));
+        return (((mbuttons & SDL_BUTTON(SDL_BUTTON_RIGHT)) != 0) ||
+                (keys[SDL_SCANCODE_RALT] != 0));
     }
     return 0;
 }
@@ -443,14 +487,20 @@ void grC070(void)
         return;
 
     SDL_GetWindowSize(window, &w, &h);
-    if (w <= 0) w = WIN_W;
-    if (h <= 0) h = WIN_H;
+    if (w <= 0)
+        w = WIN_W;
+    if (h <= 0)
+        h = WIN_H;
 
     SDL_GetMouseState(&x, &y);
-    if (x < 0) x = 0;
-    if (x > w) x = w;
-    if (y < 0) y = 0;
-    if (y > h) y = h;
+    if (x < 0)
+        x = 0;
+    if (x > w)
+        x = w;
+    if (y < 0)
+        y = 0;
+    if (y > h)
+        y = h;
 
     paddle0 = (float)x / (float)w;
     paddle1 = (float)y / (float)h;
@@ -469,8 +519,9 @@ void grHGR(ADDR addr, BYTE data)
         return; /* screen holes */
 
     tdata = data;
-    buf   = (addr > 0x3fff) ? hgr2 : hgr1;
-    for (i = 0; i <= 6; i++) {
+    buf = (addr > 0x3fff) ? hgr2 : hgr1;
+    for (i = 0; i <= 6; i++)
+    {
         short color = (tdata & 1) ? 7 : 0;
         buf[bddr++] = color;
         buf[bddr++] = color;
@@ -486,10 +537,13 @@ void grTEXT(int data, int y, int x, int col80)
 
     if (y < 0 || y > 23)
         return;
-    if (col80 != 0) {
+    if (col80 != 0)
+    {
         if (x < 0 || x > 79)
             return;
-    } else {
+    }
+    else
+    {
         if (x < 0 || x > 39)
             return;
     }
@@ -497,40 +551,55 @@ void grTEXT(int data, int y, int x, int col80)
     d = data & 0xff;
 
     addr = ((23 - y) * 8 + 7) * SCREEN_W;
-    if (col80 != 0) {
+    if (col80 != 0)
+    {
         addr += (7 * x);
-    } else {
+    }
+    else
+    {
         addr += (14 * x);
     }
 
-    if (((!TEXT) && (!HIRES)) && ((y < 20) || (!MIXED))) {
+    if (((!TEXT) && (!HIRES)) && ((y < 20) || (!MIXED)))
+    {
         /* LORES */
         i = d & 0xf; /* top block */
-        for (y1 = 0; y1 <= 3; y1++) {
+        for (y1 = 0; y1 <= 3; y1++)
+        {
             bddr = addr;
-            for (x1 = 0; x1 <= 6; x1++) {
-                if (col80 == 0) tpage[bddr++] = Lres[i];
+            for (x1 = 0; x1 <= 6; x1++)
+            {
+                if (col80 == 0)
+                    tpage[bddr++] = Lres[i];
                 tpage[bddr++] = Lres[i];
             }
             addr -= SCREEN_W;
         }
         i = d >> 4; /* bottom block */
-        for (y1 = 0; y1 <= 3; y1++) {
+        for (y1 = 0; y1 <= 3; y1++)
+        {
             bddr = addr;
-            for (x1 = 0; x1 <= 6; x1++) {
-                if (col80 == 0) tpage[bddr++] = Lres[i];
+            for (x1 = 0; x1 <= 6; x1++)
+            {
+                if (col80 == 0)
+                    tpage[bddr++] = Lres[i];
                 tpage[bddr++] = Lres[i];
             }
             addr -= SCREEN_W;
         }
-    } else {
+    }
+    else
+    {
         /* normal text */
         const short *glyph = ALTCHAR ? alt_charset[d] : pri_charset[d];
         i = 0;
-        for (y1 = 0; y1 <= 7; y1++) {
+        for (y1 = 0; y1 <= 7; y1++)
+        {
             bddr = addr;
-            for (x1 = 0; x1 <= 6; x1++) {
-                if (col80 == 0) tpage[bddr++] = glyph[i];
+            for (x1 = 0; x1 <= 6; x1++)
+            {
+                if (col80 == 0)
+                    tpage[bddr++] = glyph[i];
                 tpage[bddr++] = glyph[i++];
             }
             addr -= SCREEN_W;
