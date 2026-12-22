@@ -389,10 +389,11 @@ is all I have time for right now :).
 TODO
 ----
 
-- Rework the SDL implemention to use threads
-- Add color and prehaps DHGR support to SDL version
+- Rework the SDL implementation to use threads
+- Add color and perhaps DHGR support to SDL version
 - Add more key support (e.g. oa, ca, quit, etc) SDL and maybe ncurses
 - Commit to the SCONS build system
+- Support standard .dsk/.do and .po format files
 
 
 License
