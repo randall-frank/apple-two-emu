@@ -68,3 +68,4 @@ uenv/
 build/
 .sconf_temp/
 bin/
+SDL2/

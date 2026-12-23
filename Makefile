@@ -2,7 +2,7 @@
 # Makefile for Apple //e Emulator (curses and SDL/GL versions)
 #
 
-DISK_IMAGES = CDROM PRODOS PRODOS.IMAGE.D1 PRODOS.IMAGE.D2 s6d1 s6d2
+DISK_IMAGES = CDROM PRODOS PRODOS.IMAGE.D1.po PRODOS.IMAGE.D2.po s6d1.po s6d2.po
 
 
 .PHONY: clean info curses sdl disks

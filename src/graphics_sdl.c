@@ -42,6 +42,20 @@ int hgr_tab[8192];
 /* Apple //e lo-res color index -> IrisGL colormap index mapping */
 static const short Lres[16] = {
     0, 1, 4, 13, 2, 15, 14, 12, 11, 9, 8, 5, 10, 3, 6, 7};
+    
+/* Color mapping notes: 
+Color  COLOR=  HCOLOR=)  4-Bit NTSC Pattern
+Black    0      0           0000
+Green   12      1           0011
+Violet   3      2           1100
+White   15      3           1111
+Black    0      4           0000
+Cyan     6      6           0110
+Orange   9      5           1001
+White   15      7           1111
+*/
+static const short Hres[8] = {
+    0, 10, 13, 7, 0, 14, 9, 7};
 
 /*
  * ARGB8888 palette indexed by IrisGL colormap index (0..15).
@@ -506,29 +520,8 @@ void grC070(void)
     paddle1 = (float)y / (float)h;
 }
 
-void grHGR(ADDR addr, BYTE data)
-{
-    int bddr, tdata, i;
-    short *buf;
 
-    if (!gr_initialized)
-        return;
-
-    bddr = hgr_tab[addr & 0x1fff];
-    if (bddr == -1)
-        return; /* screen holes */
-
-    tdata = data;
-    buf = (addr > 0x3fff) ? hgr2 : hgr1;
-    for (i = 0; i <= 6; i++)
-    {
-        short color = (tdata & 1) ? 7 : 0;
-        buf[bddr++] = color;
-        buf[bddr++] = color;
-        tdata >>= 1;
-    }
-}
-
+// Handle a byte store into the text screen memory space
 /* data = char, x,y = pos, col80 = 1 is 80 columns */
 /* x = 0-79 (or 0-39 in 40-col), y = 0-23 */
 void grTEXT(int data, int y, int x, int col80)
@@ -604,5 +597,86 @@ void grTEXT(int data, int y, int x, int col80)
             }
             addr -= SCREEN_W;
         }
+    }
+}
+
+
+#if 0
+static inline RGB get_artifact_color(int x, uint8_t high_bit) {
+    bool is_odd = (x & 1) != 0;
+    if (high_bit == 0) {
+        return is_odd ? PALETTE_GREEN : PALETTE_VIOLET;
+    } else {
+        return is_odd ? PALETTE_ORANGE : PALETTE_BLUE;
+    }
+}
+
+void convert_hgr_scanline_to_rgb(const uint8_t hgr_line[40], uint8_t rgb_out[280 * 3]) {
+    uint8_t bits[280];
+    uint8_t high_bits[280];
+
+    // 1. Unpack 40 bytes into 280 pixels
+    for (int byte_idx = 0; byte_idx < 40; byte_idx++) {
+        uint8_t b = hgr_line[byte_idx];
+        uint8_t hb = (b >> 7) & 1;
+
+        for (int bit = 0; bit < 7; bit++) {
+            int x = byte_idx * 7 + bit;
+            bits[x] = (b >> bit) & 1;
+            high_bits[x] = hb;
+        }
+    }
+
+    // 2. Convert 280 bits to RGB values
+    for (int x = 0; x < 280; x++) {
+        uint8_t curr = bits[x];
+        uint8_t prev = (x > 0) ? bits[x - 1] : 0;
+        uint8_t next = (x < 279) ? bits[x + 1] : 0;
+
+        RGB color;
+
+        if (curr == 1) {
+            if (prev == 1 || next == 1) {
+                color = PALETTE_WHITE;
+            } else {
+                color = get_artifact_color(x, high_bits[x]);
+            }
+        } else {
+            // Handle 1-0-1 color fill between same-colored pixels
+            if (prev == 1 && next == 1) {
+                color = get_artifact_color(x - 1, high_bits[x - 1]);
+            } else {
+                color = PALETTE_BLACK;
+            }
+        }
+
+        rgb_out[x * 3 + 0] = color.r;
+        rgb_out[x * 3 + 1] = color.g;
+        rgb_out[x * 3 + 2] = color.b;
+    }
+}
+#endif
+
+// Handle a byte store into the graphics memory space
+// TODO: Color and DHGR
+void grHGR(ADDR addr, BYTE data)
+{
+    if (!gr_initialized)
+        return;
+
+    // what is the offset into the color buffer for this address
+    int idx = hgr_tab[addr & 0x1fff];
+    // screen hole check
+    if (idx == -1)
+        return;
+
+    int tdata = data;
+    short *buf = (addr > 0x3fff) ? hgr2 : hgr1;
+    for (int i = 0; i <= 6; i++)
+    {
+        short color = (tdata & 1) ? 7 : 0;
+        buf[idx++] = color;
+        buf[idx++] = color;
+        tdata >>= 1;
     }
 }

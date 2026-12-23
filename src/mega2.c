@@ -928,47 +928,65 @@ void Put0400(register ADDR addr, BYTE data, int rbank)
     P &= 0xfe
 
 static unsigned char buffer[512];
-FILE *disk1, /* slot 7, drive 1 280 block 5.25 floppy   */
-    *disk2;  /* slot 7, drive 2 1024 blocks "hard disk" */
+FILE *disk1 = NULL,  /* slot 7, drive 1 280 block 5.25 floppy   */
+     *disk2 = NULL;  /* slot 7, drive 2 1024 blocks "hard disk" */
 
-FILE *s6d1, *s6d2, *s5d1, *s5d2;
+int disk1_sectors = 0;
+int disk1_po_order = 0;
+int disk2_sectors = 0;
+int disk2_po_order = 0;
+
+FILE *s6d1 = NULL,
+     *s6d2 = NULL,
+     *s5d1 = NULL,
+     *s5d2 = NULL;
+
+int s6d1_sectors = 0;
+int s6d1_po_order = 0;
+int s6d2_sectors = 0;
+int s6d2_po_order = 0;
+int s5d1_sectors = 0;
+int s5d1_po_order = 0;
+int s5d2_sectors = 0;
+int s5d2_po_order = 0;
 
 #define NBLOCKSD1 280
 #define NBLOCKSD2 1024
 
+static FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
+{
+  *nsectors = 0;
+  *is_prodos_order = 0;
+  FILE *f = fopen(filename, "r+");
+  if (!f)
+    return f;
+  /* is the file in ProDOS sector order? */
+  char *p = strrchr(filename, '.');
+  if (p)
+  {
+    if (strcmp(p, ".po") == 0 || strcmp(p, ".PO"))
+      *is_prodos_order = 1;
+  }
+  /* count sectors */
+  fseek(f, 0, SEEK_END);
+  size_t size = ftell(f);
+  *nsectors = size / 256;
+  return f;
+}
+
 void ProInit(void)
 {
   MegaPutMem(0x0043, (BYTE)0x70); /* boot disk */
-  if ((disk1 = fopen("PRODOS.IMAGE.D1", "r+")) == NULL)
-  {
-    MegaShutDown();
-    exit(1);
-  };
-  if ((disk2 = fopen("PRODOS.IMAGE.D2", "r+")) == NULL)
-  {
-    disk2 = 0;
-  };
-  if ((s5d1 = fopen("s5d1", "r+")) == NULL)
-  {
-    s5d1 = 0;
-  };
-  if ((s5d2 = fopen("s5d2", "r+")) == NULL)
-  {
-    s5d2 = 0;
-  };
+  disk1 = open_disk_image("PRODOS.IMAGE.D1.po", &disk1_po_order, &disk1_sectors);
+  disk2 = open_disk_image("PRODOS.IMAGE.D2.po", &disk2_po_order, &disk2_sectors);
+  s5d1 = open_disk_image("s5d1.po", &s5d1_po_order, &s5d1_sectors);
+  s5d2 = open_disk_image("s5d2.po", &s5d2_po_order, &s5d2_sectors); 
 }
 
 void Dos33init(void)
 {
-  if ((s6d1 = fopen("s6d1", "r+")) == NULL)
-  {
-    MegaShutDown();
-    exit(1);
-  };
-  if ((s6d2 = fopen("s6d2", "r+")) == NULL)
-  {
-    s6d2 = 0;
-  };
+  s6d1 = open_disk_image("s6d1.po", &s6d1_po_order, &s6d1_sectors);
+  s6d2 = open_disk_image("s6d2.po", &s6d2_po_order, &s6d2_sectors); 
 }
 
 void ProFormat(int drive, int slot)
@@ -1006,9 +1024,8 @@ void ProRead(int drive, int slot)
   register int i;
   int block = MegaGetMem(0x46) + MegaGetMem(0x47) * 0x0100;
   int buf = MegaGetMem(0x44) + MegaGetMem(0x45) * 0x0100;
-  FILE *disk;
+  FILE *disk = NULL;
 
-  disk = 0;
   if (slot == 0x70)
     disk = drive ? disk2 : disk1;
   if (slot == 0x50)
@@ -1041,9 +1058,8 @@ void ProWrite(int drive, int slot)
   register int i;
   int block = MegaGetMem(0x46) + MegaGetMem(0x47) * 0x0100;
   int buf = MegaGetMem(0x44) + MegaGetMem(0x45) * 0x0100;
-  FILE *disk;
+  FILE *disk = NULL;
 
-  disk = 0;
   if (slot == 0x70)
     disk = drive ? disk2 : disk1;
   if (slot == 0x50)
@@ -1069,9 +1085,8 @@ void ProWrite(int drive, int slot)
 void ProStatus(int drive, int slot)
 {
   int numblocks;
-  FILE *disk;
+  FILE *disk = NULL;
 
-  disk = 0;
   if (slot == 0x70)
     disk = drive ? disk2 : disk1;
   if (slot == 0x50)
@@ -1118,30 +1133,32 @@ void prodos(void)
   }
 }
 
-static int dos33_interleave[16] = {
-#if 1
-  0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
-  0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf 
-#else
-  0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-#endif
+static int po_to_do_interleave[16] = {
+    0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
+    0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf
 };
 
-
+// number of sectors is track 0, sector 0, byte $ff ($09)
+// target MSB is track 0, sector 0, byte $fe ($B6)
 void bootdos33(void)
 {
-  int addr, byte, i;
-
-  addr = 0xb600;
-  i = 0;
-  for (i = 0; i <= 9; i++)
-  { /* sectors 0-9 */
-    (void)fseek(s6d1, dos33_interleave[i] * 256L, 0);
-    for (byte = 0; byte <= 255; byte++)
+  // Get the boot1 load parameters
+  fseek(s6d1, 0xfe, 0);
+  int load_addr = fgetc(s6d1) << 8;
+  int addr = load_addr;
+  int num_sectors = fgetc(s6d1);
+  // load boot1
+  for (int i = 0; i <= num_sectors; i++)
+  {
+    size_t offset = po_to_do_interleave[i];
+    fseek(s6d1, offset * 256, 0);
+    for (int byte = 0; byte <= 255; byte++)
       MMemory[addr++] = fgetc(s6d1);
   }
+  // Note: we can only boot DOS 3.3 slave images for 48k machines 
+  // as 0xbd00 is the (fixed) RWTS intercept point
   MMemory[0xbd00] = 0x60;
-  PPC = 0xb700;
+  PPC = load_addr + 0x0100;
   X = 0x60;
 }
 
@@ -1167,7 +1184,6 @@ void bootprodos(void)
 void dos33(void)
 {
   /* dos emulation routine (RWTS) */
-
   int ad;                                      /* address temp var */
   int slot, drive, volume, sector, track, cmd; /* RWTS parameters */
   int dest;                                    /* destination and number of bytes */
@@ -1187,7 +1203,7 @@ void dos33(void)
   drive = MegaGetMem(ad + 2);
   volume = MegaGetMem(ad + 3);
   track = MegaGetMem(ad + 4);
-  sector = dos33_interleave[MegaGetMem(ad + 5)];
+  sector = po_to_do_interleave[MegaGetMem(ad + 5)];
   dest = MegaGetMem(ad + 8) + (MegaGetMem(ad + 9) * 256);
   bytes = MegaGetMem(ad + 11);
   if (bytes == 0)
@@ -1204,6 +1220,7 @@ void dos33(void)
   _setC_(0);
   if ((cmd == 0) || (cmd == 4))
     return; /* seek and init ok */
+
   /* select file id */
   fid = 0;
   X = slot;
@@ -1216,6 +1233,7 @@ void dos33(void)
     fid = s5d1;
   if ((slot == 0x50) && (drive == 2))
     fid = s5d2;
+
   /* i/o error */
   if (fid == 0)
   {
