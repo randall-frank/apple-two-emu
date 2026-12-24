@@ -957,19 +957,25 @@ FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
   *nsectors = 0;
   *is_prodos_order = 0;
   FILE *f = fopen(filename, "r+");
-  if (!f)
+  if (!f) 
+  {
+    fprintf(stderr, "Unable to open %s for r/w access\n", filename);
     return f;
+  }
   /* is the file in ProDOS sector order? */
   char *p = strrchr(filename, '.');
   if (p)
   {
-    if (strcmp(p, ".po") == 0 || strcmp(p, ".PO"))
+    if ((strcmp(p, ".po") == 0) || (strcmp(p, ".PO") == 0))
+    {
       *is_prodos_order = 1;
+    }
   }
   /* count sectors */
   fseek(f, 0, SEEK_END);
   size_t size = ftell(f);
   *nsectors = size / 256;
+  fprintf(stderr, "Opened disk image: %s prodos_order: %d sectors: %d\n", filename, *is_prodos_order, *nsectors);
   return f;
 }
 

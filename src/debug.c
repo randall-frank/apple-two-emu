@@ -798,6 +798,7 @@ void DebuggerHelp(void)
   (void)DBG_PRINT("Debugger commands:\n");
   (void)DBG_PRINT("    q : Quit\n");
   (void)DBG_PRINT("    l : Load a UNIX file into memory @ $2000\n");
+  (void)DBG_PRINT("    f : Change a disk image file\n");
   (void)DBG_PRINT("    t : Set a trace journal file\n");
   (void)DBG_PRINT("    d : Boot DOS 3.3\n");
   (void)DBG_PRINT("    p : Boot ProDOS\n");
