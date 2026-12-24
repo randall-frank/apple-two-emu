@@ -877,46 +877,50 @@ void Debugger(void)
     }
     case 'f': /* change floppy-file assignments */
     {
-      FILE *fnew;
+      int is_prodos_order = 0;
+      int nsectors = 0;
       char bf[255];
 
       (void)DBG_PRINT("New floppy filename: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
-      if ((fnew = fopen(buffer, "r+")) == NULL)
+
+      FILE *fnew = open_disk_image(buffer, &is_prodos_order, &nsectors);
+      if (fnew == NULL)
         break;
-      (void)fclose(fnew);
+      fclose(fnew);
+
       (void)DBG_PRINT("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(bf);
       if (bf[0] == '1')
       {
-        (void)fclose(disk1);
-        disk1 = fopen(buffer, "r+");
+        if (disk1) fclose(disk1);
+        disk1 = open_disk_image(buffer, &disk1_po_order, &disk1_sectors);
         (void)rewind(disk1);
       }
       else if (bf[0] == '2')
       {
-        (void)fclose(s6d1);
-        s6d1 = fopen(buffer, "r+");
+        if (s6d1) fclose(s6d1);
+        s6d1 = open_disk_image(buffer, &s6d1_po_order, &s6d1_sectors);
         (void)rewind(s6d1);
       }
       else if (bf[0] == '3')
       {
-        (void)fclose(s6d2);
-        s6d2 = fopen(buffer, "r+");
+        if (s6d2) fclose(s6d2);
+        s6d2 = open_disk_image(buffer, &s6d2_po_order, &s6d2_sectors); 
         (void)rewind(s6d2);
       }
       else if (bf[0] == '4')
       {
-        (void)fclose(s5d1);
-        s5d1 = fopen(buffer, "r+");
+        if (s5d1) fclose(s5d1);
+        s5d1 = open_disk_image(buffer, &s5d1_po_order, &s5d1_sectors);
         (void)rewind(s5d1);
       }
       else if (bf[0] == '5')
       {
-        (void)fclose(s5d2);
-        s5d2 = fopen(buffer, "r+");
+        if (s5d2) fclose(s5d2);
+        s5d2 = open_disk_image(buffer, &s5d2_po_order, &s5d2_sectors); 
         (void)rewind(s5d2);
       }
       MegaQuitDetect = 0;

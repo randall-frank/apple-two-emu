@@ -74,7 +74,24 @@ extern int PDL1;
 extern float paddle0;   /* current paddle positions [0,1] */
 extern float paddle1;
 
-extern FILE *s6d1,*s6d2,*disk1,*disk2,*s5d1,*s5d2;
+extern FILE *disk1;
+extern int disk1_sectors ;
+extern int disk1_po_order;
+extern FILE *disk2;  
+extern int disk2_sectors;
+extern int disk2_po_order;
+extern FILE *s6d1;
+extern int s6d1_sectors;
+extern int s6d1_po_order;
+extern FILE *s6d2;
+extern int s6d2_sectors;
+extern int s6d2_po_order;
+extern FILE *s5d1;
+extern int s5d1_sectors;
+extern int s5d1_po_order;
+extern FILE *s5d2;
+extern int s5d2_sectors;
+extern int s5d2_po_order;
 
 extern BYTE MegaRand;
 extern BYTE MegaLastKey;
@@ -135,3 +152,4 @@ extern int writestate;
 extern int area[256];
 extern int modetable[8][64];
 extern void speedinit(void);
+extern FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors);

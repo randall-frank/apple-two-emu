@@ -255,7 +255,7 @@ void MegaShutDown(void)
 }
 
 /* This routine handles ALL stores to the 64K address space, in order to
-   faciliate special Apple ][ - specific effects.  Not all behaviors may
+   facilitate special Apple ][ - specific effects.  Not all behaviors may
    be implemented; to install a new one, install the call in this routine.
    Returns: Nothing. */
 void MegaPutMem(register ADDR addr, register BYTE byte)
@@ -927,33 +927,32 @@ void Put0400(register ADDR addr, BYTE data, int rbank)
   else            \
     P &= 0xfe
 
-static unsigned char buffer[512];
-FILE *disk1 = NULL,  /* slot 7, drive 1 280 block 5.25 floppy   */
-     *disk2 = NULL;  /* slot 7, drive 2 1024 blocks "hard disk" */
+static unsigned char io_buffer[512];
 
+FILE *disk1 = NULL;  /* slot 7, drive 1 280 block 5.25 floppy   */
 int disk1_sectors = 0;
 int disk1_po_order = 0;
+FILE *disk2 = NULL;  /* slot 7, drive 2 1024 blocks "hard disk" */
 int disk2_sectors = 0;
 int disk2_po_order = 0;
 
-FILE *s6d1 = NULL,
-     *s6d2 = NULL,
-     *s5d1 = NULL,
-     *s5d2 = NULL;
-
+FILE *s6d1 = NULL;
 int s6d1_sectors = 0;
 int s6d1_po_order = 0;
+
+FILE *s6d2 = NULL;
 int s6d2_sectors = 0;
 int s6d2_po_order = 0;
+
+FILE *s5d1 = NULL;
 int s5d1_sectors = 0;
 int s5d1_po_order = 0;
+
+FILE *s5d2 = NULL;
 int s5d2_sectors = 0;
 int s5d2_po_order = 0;
 
-#define NBLOCKSD1 280
-#define NBLOCKSD2 1024
-
-static FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
+FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
 {
   *nsectors = 0;
   *is_prodos_order = 0;
@@ -998,12 +997,12 @@ void ProFormat(int drive, int slot)
   if (slot == 0x70)
   {
     disk = drive ? disk2 : disk1;
-    numblocks = drive ? NBLOCKSD2 : NBLOCKSD1;
+    numblocks = drive ? disk2_sectors/2 : disk1_sectors/2;
   };
   if (slot == 0x50)
   {
     disk = drive ? s5d2 : s5d1;
-    numblocks = NBLOCKSD1;
+    numblocks = drive ? s5d2_sectors/2 : s5d1_sectors/2;
   };
   if (disk == 0)
   {
@@ -1039,7 +1038,7 @@ void ProRead(int drive, int slot)
 
   (void)fseek(disk, (long)(block * 512), 0);
 
-  size_t count = fread(buffer, 1, 512, disk);
+  size_t count = fread(io_buffer, 1, 512, disk);
   if (count != 512)
   {
     // TODO: handle error
@@ -1047,7 +1046,7 @@ void ProRead(int drive, int slot)
 
   for (i = 0; i < 512; i++)
   {
-    MegaPutMem(buf + i, (BYTE)buffer[i]);
+    MegaPutMem(buf + i, (BYTE)io_buffer[i]);
   }
   _setC_(0); /* CLC */
   A = 0;
@@ -1075,9 +1074,9 @@ void ProWrite(int drive, int slot)
 
   for (i = 0; i < 512; i++)
   {
-    buffer[i] = MegaGetMem(buf + i);
+    io_buffer[i] = MegaGetMem(buf + i);
   }
-  (void)fwrite((char *)buffer, 1, 512, disk);
+  (void)fwrite((char *)io_buffer, 1, 512, disk);
   _setC_(0); /* CLC */
   A = 0;
 }
@@ -1099,9 +1098,9 @@ void ProStatus(int drive, int slot)
   };
 
   if (slot == 0x70)
-    numblocks = drive ? NBLOCKSD2 : NBLOCKSD1;
+    numblocks = drive ? disk2_sectors/2 : disk1_sectors/2;
   if (slot == 0x50)
-    numblocks = NBLOCKSD1;
+    numblocks = drive ? s5d2_sectors/2 : s5d1_sectors/2;
 
   _setC_(0); /* CLC */
   A = 0;     /* LDA #0 */
@@ -1150,12 +1149,15 @@ void bootdos33(void)
   // load boot1
   for (int i = 0; i <= num_sectors; i++)
   {
-    size_t offset = po_to_do_interleave[i];
+    int offset = i;
+    if (s6d1_po_order) offset = po_to_do_interleave[offset];
     fseek(s6d1, offset * 256, 0);
     for (int byte = 0; byte <= 255; byte++)
+    {
       MMemory[addr++] = fgetc(s6d1);
+    }
   }
-  // Note: we can only boot DOS 3.3 slave images for 48k machines 
+  // Note: we can only boot DOS 3.3 slave images for 48k machines
   // as 0xbd00 is the (fixed) RWTS intercept point
   MMemory[0xbd00] = 0x60;
   PPC = load_addr + 0x0100;
@@ -1184,34 +1186,24 @@ void bootprodos(void)
 void dos33(void)
 {
   /* dos emulation routine (RWTS) */
-  int ad;                                      /* address temp var */
-  int slot, drive, volume, sector, track, cmd; /* RWTS parameters */
-  int dest;                                    /* destination and number of bytes */
-  unsigned bytes;
-  int stat;
   unsigned char buff[256];
-  FILE *fid;
-  long pos;
-  long pos2;
-  int i, j;
+  FILE *fid = NULL;
 
   /* get RWTS address */
-  ad = Y + (256 * A); /* Yreg-low Areg-high */
-
+  int ad = Y + (256 * A); /* Yreg-low Areg-high */
   /* parse RWTS info */
-  slot = MegaGetMem(ad + 1);
-  drive = MegaGetMem(ad + 2);
-  volume = MegaGetMem(ad + 3);
-  track = MegaGetMem(ad + 4);
-  sector = po_to_do_interleave[MegaGetMem(ad + 5)];
-  dest = MegaGetMem(ad + 8) + (MegaGetMem(ad + 9) * 256);
-  bytes = MegaGetMem(ad + 11);
+  int slot = MegaGetMem(ad + 1);
+  int drive = MegaGetMem(ad + 2);
+  int volume = MegaGetMem(ad + 3);
+  int track = MegaGetMem(ad + 4);
+  int sector = MegaGetMem(ad + 5);
+  int dest = MegaGetMem(ad + 8) + (MegaGetMem(ad + 9) * 256);
+  int bytes = MegaGetMem(ad + 11);
   if (bytes == 0)
     bytes = 256;
   /* note ignore the bytes parameter... */
   bytes = 256;
-  cmd = MegaGetMem(ad + 12);
-  pos = (track * 4096L) + (sector * 256L);
+  int cmd = MegaGetMem(ad + 12);
   /* assume the cmd went ok */
   MegaPutMem(ad + 13, 0);
   MegaPutMem(ad + 14, drive); /* return new last s,d,v */
@@ -1222,18 +1214,31 @@ void dos33(void)
     return; /* seek and init ok */
 
   /* select file id */
-  fid = 0;
+  fid = NULL;
   X = slot;
   Y = 0x0d;
+  int po_order = 0;
   if ((slot == 0x60) && (drive == 1))
+  {
     fid = s6d1;
+    po_order = s6d1_po_order;
+  }
   if ((slot == 0x60) && (drive == 2))
+  {
     fid = s6d2;
+    po_order = s6d2_po_order;
+  }
   if ((slot == 0x50) && (drive == 1))
+  {
     fid = s5d1;
+    po_order = s5d1_po_order;
+  }
   if ((slot == 0x50) && (drive == 2))
+  {  
     fid = s5d2;
-
+    po_order = s5d2_po_order;
+  }
+  if (po_order) sector = po_to_do_interleave[sector];
   /* i/o error */
   if (fid == 0)
   {
@@ -1241,6 +1246,8 @@ void dos33(void)
     _setC_(1);
     return;
   };
+    // Offset to the start of the track and sector in the image
+  long pos = (track * 4096L) + (sector * 256L);
   /* set position */
   (void)fseek(fid, (long)(pos), 0);
   /* read */
@@ -1252,7 +1259,7 @@ void dos33(void)
       // TODO: handle error
     }
     /* copy into memory */
-    for (j = 0; j < bytes; j++)
+    for (int j = 0; j < bytes; j++)
     {
       MegaPutMem(dest + j, buff[j]);
     };
@@ -1262,7 +1269,7 @@ void dos33(void)
   if (cmd == 2)
   {
     /* copy from memory */
-    for (j = 0; j < bytes; j++)
+    for (int j = 0; j < bytes; j++)
     {
       buff[j] = MegaGetMem(dest + j);
     };
