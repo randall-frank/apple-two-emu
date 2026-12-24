@@ -238,6 +238,7 @@ static void render_screen(void)
 
 void init_graphics(void)
 {
+    char title[128];
     int x, y, y1, yr, y2, ys, addr;
 
     /* Initialize SDL2 (audio is optional) */
@@ -250,7 +251,8 @@ void init_graphics(void)
         }
     }
 
-    window = SDL_CreateWindow("Apple //e",
+    sprintf(title, "Simple Apple //e Emulator %s", A2E_VERSION);
+    window = SDL_CreateWindow(title,
                               SDL_WINDOWPOS_UNDEFINED,
                               SDL_WINDOWPOS_UNDEFINED,
                               WIN_W, WIN_H,

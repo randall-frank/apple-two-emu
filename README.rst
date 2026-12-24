@@ -16,6 +16,7 @@ Simple 1990s Apple //e Emulator
 
 Overview
 --------
+
 In the 1980s the author had been an avid Apple //e user and developer.
 By 1990, he was developing 3D graphics applications on Silicon Graphics and 
 IBM RS/6000 workstations, having basically stopped using the Apple //e.  
@@ -35,37 +36,39 @@ Humorously, they still pretty much compiled and ran.  The refreshed sources
 are included in this repo.  The original IrisGL was converted over to SDL2
 to modernize the graphics version.
 
-Details
--------
 This is by no means a complete emulator.  It does not emulate sound,
 exact timing and only emulate disk drives by intercepting block level I/O
 (e.g. RWTS and ProDOS drivers).  It is more of an interesting toy.
 
 
-From the Original Documentation
--------------------------------
+Details
+-------
 
 This software package is an Apple //e emulator.  Emulation includes the 65C02 
 and an extended 80 column video card.  Dos 3.3 and ProDOS are supported.  The 
 emulator uses the curses package for display.
 
+
 Building the Application
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-The source code for the program is provided in this repo.  One need 
-only clone the repo and type make to get started. To build it completely:
+The source code for the program is provided in this repo.  It uses the
+scons build system and thus an installed Python interpreter.  A virtual
+python environment is strongly suggested.
+
+Clone the repo and build it completely with:
 
 .. code:: bash
 
-   make sdl
+   python -m virtualenv venv
+   source venv/bin/activate
+   python -m pip install scons
+   scons
    cd bin
    ./apple2eg
 
 
-On most systems make should run ok.  If not check the Makefile for flags and
-syntax not permitted on your machine.  It may be necessary to specify a library 
-path and/or include path on some systems.  People who have an error with the
-beep() function please see the end of this document.
+On most systems make should run ok. 
 
 Two files are needed for the emulator to run.  The first is a copy of the CDROM 
 from an enhanced //e.  ROMs from //c, unenhanced //e, and ][+ machines 
@@ -126,6 +129,7 @@ Debugger Commands
 
 - q : Quit to UNIX
 - l : Load a UNIX file into memory @ $2000
+- f : Change disk images for various drives
 - t : Set a trace journal file
 - d : Boot DOS 3.3
 - p : Boot ProDOS
@@ -137,35 +141,43 @@ Debugger Commands
 
 DOS 3.3 Emulation
 ^^^^^^^^^^^^^^^^^
+
 Under DOS 3.3 there are two permanent drives at slot 6 drives 1 and 2.  If the 
-files 's5d1' and/or 's5d2' are in the directory they can be accessed under DOS 
-3.3 as slot 5 drives 1 and 2.
+files **s5d1.po** and/or **s5d2.po** are in the directory they can be accessed 
+under DOS 3.3 as slot 5 drives 1 and 2.
+
 DOS 3.3 is booted by loading BOOT2 into memory (for the curious this is done by 
 loading sectors in the memory range $b600-$bfff starting from track 0 sector 0 
 and then jumping into BOOT2.  See Beneath Apple DOS for further discussion.) 
-from the UNIX file and executing it.  So some non-standard DOS 3.3s may also be 
-run (read some non-standard games which still use the $bd00 RWTS).  The emulator 
-intercepts RWTS execution at $bd00.  Note: the UNIX files contain all the data 
-on a DOS 3.3 5.25 disk.  However, the files are not in straight 
-t0s0,t0s1,t0s2... order.  Instead the DOS 3.3 files are in PRODOS interleave 
-format.  So the first 256 bytes are t0s0 but the second are t0se.  This is 
-exactly the format you get by reading a DOS 3.3 disk with the PRODOS block 
-scheme.  See the included program at the end of this file on how to copy your 
-5.25" DOS 3.3 disks into the emulator. 
+from the UNIX file and executing it.  Some non-standard DOS 3.3s may also be 
+run (read some non-standard games which still use the $bd00 RWTS).  
+
+The emulator intercepts RWTS execution at $bd00 and does not actually emulate 
+drive hardware.  Note the DOS 3.3 "master" disks that perform BOOT2 relocation
+for memory sizes less than 48k can not be booted by this emulator.
+
+The emulator supports both DOS 33 (.do and .dsk disk images) and ProDOS (.po)
+sector orders.  It uses the filename extension to make this decision.  If the 
+image filename ends in '.po' the ProDOS block sector order is used, in all 
+other cases, the DOS 3.3 incremental sector order is used.
+
 
 ProDOS Emulation
 ^^^^^^^^^^^^^^^^
+
 Under ProDOS there are two or four drives.  Slot 6 drive 1 is a 280 block boot 
 volume.  Slot 6 drive 2 is a 1024 block quasi-hard drive. If the files 's5d1' 
 and/or 's5d2' exist they will be mounted as 280 block disks under slot 5.  And 
 as usual the aux memory will be set up as /RAM.
+
 PRODOS is booted by loading the data in the UNIX file 'PRODOS' into memory at 
 $2000 and jumping to it with some zero page variables set.  PRODOS UNIX files 
-are just a block by block binary dump of the data on the 5.25 disk.  The 
-included program will also convert PRODOS disks into UNIX files.
+are just a block by block binary dump of the data on the 5.25 disk. 
+
 
 //e Emulation
 ^^^^^^^^^^^^^
+
 The system will be a 128k //e with an 80col card in slot3 and some combination 
 of drives in slots 5, 6 and 7. Apple keys are emulated as well as most of the 
 soft switches (see mega2.c)  The VBL bit is emulated as a random number and 
@@ -181,8 +193,10 @@ and off using a ctrl-d 1/0 sequence.  In the graphics version this is no
 longer necessary as the arrow keys are mapped correctly and mouse buttons map to
 the apple keys.
 
+
 Obtain the needed CDROM and PRODOS files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
    1) Boot your //e into PRODOS
    2) Get the CDROM file with the following commands:
 
@@ -197,61 +211,10 @@ Obtain the needed CDROM and PRODOS files
    3) Use you favorite modem program to transfer the files 'cdrom' and 'prodos' as 
       binary data onto the host system.
 
-To convert a 5.25 disk for use under the emulator
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-To convert a 5.25 disk into the proper UNIX file format you need to run the 
-following program.  This program works for both DOS 3.3 and PRODOS disks but 
-runs under PRODOS.  Note: the file generated by this program is 143360 bytes 
-long and will NOT fit on a standard 5.25 disk.  You must select an output path 
-onto a device with at least that much free space for this program to work.  One
-could rewrite the program to output several smaller files however to bypass this
-problem.  Once you have the 143360 byte file you need only transfer the file as
-binary data onto the UNIX system and name the file the same as one of the disk 
-drive files.  For example: to get Appleworks running you would run the program 
-on both sides of the Appleworks disk and upload the files to your UNIX box.  
-Then rename the files 's5d1' and 's5d2'.  Boot the emulator into PRODOS and 
-Appleworks is at your command from disks in slot 5.  
 
-Since s7d2 is a larger  volume I recommend copying all the necessary Appleworks files 
-from the slot 5 disks to that disk using Copy //+ or the Filer and running Appleworks from 
-there. Note: this copy procedure is done from within the emulator. It is not a 
-UNIX command.
+Additional Notes/Issues
+^^^^^^^^^^^^^^^^^^^^^^^
 
-Here is the source to the disk conversion program (again this is PRODOS code):
-
-.. code:: basic
-   
-   5  LOMEM: 8 * 4096 + 1
-   6  GOSUB 3000
-   10  HOME
-   20  PRINT "PROGRAM TO CONVERT A 5.25 "
-   30  PRINT "DISK IN SLOT 6 DRIVE 1 TO"
-   40  PRINT "A SINGLE FILE"
-   50  PRINT : PRINT "ENTER DESTINATION FILE:";
-   60  INPUT A$
-   70  FOR BL = 0 TO 34
-   75  HTAB 1: VTAB 20: PRINT "LOADING TRK:";BL
-   80  FOR B1 = 0 TO 7
-   90 ADDR = 8192 + B1 * 512
-   100 BK = (BL) * 8 + B1
-   110  GOSUB 1000
-   120  NEXT
-   130  PRINT  CHR$ (4);"BSAVE ";A$;",A$2000,L$1000,B";BL * 4096
-   140  NEXT BL
-   500  END
-   1000  REM
-   1010  POKE 768 + 10,ADDR / 256
-   1020  POKE 768 + 12,BK / 256: POKE 768 + 11,BK -  PEEK (768 + 12) * 256
-   1030  CALL 768
-   1040  RETURN
-   2000  DATA  32,0,191,128,7,3,96,3,96,0,255,5,4
-   3000  FOR I = 768 TO 768 + 12
-   3001  READ J: POKE I,J: NEXT
-   3005  RETURN
-
-
-Parting Shots
-^^^^^^^^^^^^^
 The emulator has been tested with several packages: Appleworks 2.0, Copy II+, 
 Merlin Pro, the system master disks...  and seems to work fairly well. 
 
@@ -276,58 +239,60 @@ A few notes/problems I have seen with the program:
   commands you must use ctrl-j instead of RETURN to end lines.  Try
   RETURN first and if it does not work try ctrl-j.
 
-- Two further enhancements: a clock and unix file access.
 
-  - First is support for a ProDOS clock.  Basically any read to locations $c0fd
-    while the system is in ProDOS emulation mode will cause the emulator to
-    read the time/date from the host system and place it into the ProDOS globals.
-    There is a program named: CONN.CLOCK on the boot disk which sets the ProDOS
-    system env flag to tell it there is a clock in the system and it patches the
-    clock JMP vector to jump to $c0fd which forces a read of the location and
-    thus reads the clock (admittedly a bit of a kludge but it works).  If your
-    compiler punts on the calls to get the time from your system, see the Makefile
-    for a flag to disable the clock code.
+Extension: ProDOS Clock
+"""""""""""""""""""""""
 
-  - Second is an interface via $300 to UNIX system.  This allows a program
-    running under the emulator to read/write blocks of memory to the host
-    filesystem.  It would be very easy to write a program to read and write
-    files between the emulator and the host file system using this interface.
-    Unfortunately at this time the interface is largely untested and the
-    program which runs in the emulator has not been written yet.
-
-    To use: setup parameter block at $300 in the emulator and call $c0fe 
-    Disk I/O parameter block:
-
-    .. code::
-
-      $300 = 0 for read 1 for write
-      $301-$303 = host file address  (where in host file to R/W)
-      $304-$305 = memory buffer address  (where in memory to R/W)
-      $306-$307 = length of I/O request  (how big is the block)
-      $310-?    = zero terminated UNIX filename  (host filename)
+A ProDOS clock is emulated.  Basically any read to locations $c0fd
+while the system is in ProDOS emulation mode will cause the emulator to
+read the time/date from the host system and place it into the ProDOS globals.
+There is a program named: CONN.CLOCK on the boot disk which sets the ProDOS
+system env flag to tell it there is a clock in the system and it patches the
+clock JMP vector to jump to $c0fd which forces a read of the location and
+thus reads the clock (admittedly a bit of a kludge but it works).  If your
+compiler punts on the calls to get the time from your system, see the Makefile
+for a flag to disable the clock code.
 
 
-    The host file address is 24 bits long while the memory address and the block
-    length are limited to 16 bits.  One further note: all memory accessed via this
-    interface MUST reside in the main memory bank (main 64K) and must be RAM
-    (i.e. you cannot write out an image of the ROMs) since this routine does NOT
-    use the MegaGet/PutMem routines.
+Extension: Host Filesystem Access
+"""""""""""""""""""""""""""""""""
+
+There is an interface via control block at $300 to UNIX system.  This allows a 
+program running under the emulator to read/write blocks of memory to the host
+filesystem.  It would be very easy to write a program to read and write
+files between the emulator and the host file system using this interface.
+Unfortunately at this time the interface is largely untested and the
+program which runs in the emulator has not been written yet.
+
+To use: setup parameter block at $300 in the emulator and call $c0fe 
+Disk I/O parameter block:
+
+.. code::
+
+   $300 = 0 for read 1 for write
+   $301-$303 = host file address  (where in host file to R/W)
+   $304-$305 = memory buffer address  (where in memory to R/W)
+   $306-$307 = length of I/O request  (how big is the block)
+   $310-?    = zero terminated UNIX filename  (host filename)
 
 
-    Note: Locations $c0fe and $c0fd return the value $60 (RTS) so it is
-    safe to JMP to them.  See the file extras.c for details on both of these
-    extensions.
+The host file address is 24 bits long while the memory address and the block
+length are limited to 16 bits.  One further note: all memory accessed via this
+interface MUST reside in the main memory bank (main 64K) and must be RAM
+(i.e. you cannot write out an image of the ROMs) since this routine does NOT
+use the MegaGet/PutMem routines.
 
-
-- Other changes in this version include a rewrite of the Mega*Mem calls
-  into a state machine format (faster on some boxes) and a patch to make 
-  inverse lowercase text look reasonable.
+Note: Locations $c0fe and $c0fd return the value $60 (RTS) so it is
+safe to JMP to them.  See the file extras.c for details on both of these
+extensions.
 
 
 Graphics version specific stuff
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
 This information is specific to the graphics version of the
-Apple //e simulator.
+Apple //e simulator.  In particular, the SDL implementation 
+as the IrisGL version has been deprecated.
 
 The graphical version of the simulator has all the features of the
 curses version with the following additions:
@@ -356,47 +321,29 @@ curses version with the following additions:
    debugger through the text port of the shell used to
    launch the program.
 
-.. note::
-
-   As with all proper GL programs the emulator will only take input
-	when the mouse is in the emulator window.  To exit the emulator
-	select the window quit option from the window popup or quit from
-	the debugger (ie F3 then q). 
-
 
 Performance Note
-^^^^^^^^^^^^^^^^
+""""""""""""""""
 
 Graphics emulation is performed by buffering all writes to video
 memory into graphics buffers.  The screen is updated periodically
-via rectwrite calls from those buffers.  This update is triggered
-via the TIMER0 pseudo device.  The rate of update is controlled
-via a noise(TIMER0,x) call.  I have reduced this update rate so 
-that the program runs ok on 4D20 Personal Irises.  On faster
-machines the value of x can be reduced down to 1/2 second or less
-(on or 4D120GTX it can be as high as 1/5 second).  If the emulator
-starts to come up when the update rate is too high it can fill the
-queue with unhandled TIMER events (ie some machines just can't
-bit blast fast enough).  If the simulator seems to come up and
-hang after opening a window (although ps reports the program is
-burning up CPU time) try increasing the value of x in the 
-noise(TIMER0,x) call.  This should not be necessary as I set the
-value on one of the slower GL bit blasting machine.  I
-do have a couple of ideas on how to improve this but this design
-is all I have time for right now :).
+via pixel blit calls from those buffers.  This update is triggered
+via timing.  The rate of update is controlled
+via the SDL event loop (every REFRESH_INTERVAL_MS milliseconds). 
+In the long run, the update needs to be moved into a thread, but
+that work would only be done if the CPU execution were made cycle
+accurate (same work needed to support proper audio)/
 
 
 TODO
 ----
 
-- Rework the SDL implementation to use threads
+- Rework the SDL implementation to use threads, cycle accurate timing, sound
 - Add color and perhaps DHGR support to SDL version
-- Add more key support (e.g. oa, ca, quit, etc) SDL and maybe ncurses
-- Commit to the SCONS build system
-- Support standard .dsk/.do and .po format files
-
+- Boot ProDOS from the PRODOS file inside of the disk image
 
 License
 -------
+
 `apple-two-emu` is licensed under the MIT license.
 

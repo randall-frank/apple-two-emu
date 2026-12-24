@@ -1,6 +1,5 @@
 #include "apple.h"
 #ifdef USE_GL
-#define DBG_PRINT printf
 #define DBG_PUTS(s) printf("%s", (s))
 #define DBG_REFRESH()
 #define DBG_GETSTR(b) scanf("%s", (b))
@@ -10,7 +9,6 @@
 #else
 #include <curses.h>
 #endif
-#define DBG_PRINT printw
 #define DBG_PUTS(s) addstr(s)
 #define DBG_REFRESH() refresh()
 #define DBG_GETSTR(b) getstr(b)
@@ -756,32 +754,32 @@ void DebugDisasm(FILE *out)
     break;
   }
   if (!DebugTrace)
-    (void)DBG_PRINT("%4X: ", PPC);
+    (void)WRAP_PRINTF("%4X: ", PPC);
   if (DebugTrace)
     (void)fprintf(out, "%4X: ", PPC);
   switch (n)
   {
   case -1:
     if (!DebugTrace)
-      (void)DBG_PRINT(mne, PPC + (char)MegaGetMem(PPC + 1) + 2);
+      (void)WRAP_PRINTF(mne, PPC + (char)MegaGetMem(PPC + 1) + 2);
     if (DebugTrace)
       (void)fprintf(out, mne, PPC + (char)MegaGetMem(PPC + 1) + 2);
     break;
   case 0:
     if (!DebugTrace)
-      (void)DBG_PRINT(mne);
+      (void)WRAP_PRINTF(mne);
     if (DebugTrace)
       (void)fprintf(out, mne);
     break;
   case 1:
     if (!DebugTrace)
-      (void)DBG_PRINT(mne, MegaGetMem(PPC + 1));
+      (void)WRAP_PRINTF(mne, MegaGetMem(PPC + 1));
     if (DebugTrace)
       (void)fprintf(out, mne, MegaGetMem(PPC + 1));
     break;
   case 2:
     if (!DebugTrace)
-      (void)DBG_PRINT(mne, MegaGetMem(PPC + 1) + 256 * MegaGetMem(PPC + 2));
+      (void)WRAP_PRINTF(mne, MegaGetMem(PPC + 1) + 256 * MegaGetMem(PPC + 2));
     if (DebugTrace)
       (void)fprintf(out, mne, MegaGetMem(PPC + 1) + 256 * MegaGetMem(PPC + 2));
     break;
@@ -795,16 +793,16 @@ void DebugDisasm(FILE *out)
 
 void DebuggerHelp(void)
 {
-  (void)DBG_PRINT("Debugger commands:\n");
-  (void)DBG_PRINT("    q : Quit\n");
-  (void)DBG_PRINT("    l : Load a UNIX file into memory @ $2000\n");
-  (void)DBG_PRINT("    f : Change a disk image file\n");
-  (void)DBG_PRINT("    t : Set a trace journal file\n");
-  (void)DBG_PRINT("    d : Boot DOS 3.3\n");
-  (void)DBG_PRINT("    p : Boot ProDOS\n");
-  (void)DBG_PRINT("    r : Execute a power up reset (dirty power up checksum and reset)\n");
-  (void)DBG_PRINT("    c : Continue execution\n");
-  (void)DBG_PRINT("    s (or ret) : Single step execution\n");
+  (void)WRAP_PRINTF("Debugger commands:\n");
+  (void)WRAP_PRINTF("    q : Quit\n");
+  (void)WRAP_PRINTF("    l : Load a UNIX file into memory @ $2000\n");
+  (void)WRAP_PRINTF("    f : Change a disk image file\n");
+  (void)WRAP_PRINTF("    t : Set a trace journal file\n");
+  (void)WRAP_PRINTF("    d : Boot DOS 3.3\n");
+  (void)WRAP_PRINTF("    p : Boot ProDOS\n");
+  (void)WRAP_PRINTF("    r : Execute a power up reset (dirty power up checksum and reset)\n");
+  (void)WRAP_PRINTF("    c : Continue execution\n");
+  (void)WRAP_PRINTF("    s (or ret) : Single step execution\n");
 }
 
 void Debugger(void)
@@ -816,9 +814,10 @@ void Debugger(void)
 
 #ifndef USE_GL
   echo();
-  standend();
+  nl();
   move(0, 0);
-  refresh();
+  def_prog_mode();
+  endwin();
 #endif
 
   if (DebugTrace)
@@ -827,11 +826,11 @@ void Debugger(void)
   if (DebugTrace)
     (void)fprintf(out, "A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
   if (!DebugTrace)
-    (void)DBG_PRINT("A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
+    (void)WRAP_PRINTF("A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
   DebugDisasm(out);
   if (!DebugTrace && !DebugSingle)
   {
-    (void)DBG_PRINT("Apple //e Emulator Debugger\n");
+    (void)WRAP_PRINTF("Apple //e Emulator Debugger\n");
   }
 
   if (DebugTrace)
@@ -839,7 +838,7 @@ void Debugger(void)
 
   while (!done)
   {
-    (void)DBG_PRINT("DBG> ");
+    (void)WRAP_PRINTF("DBG> ");
     DBG_REFRESH();
     scancnt = DBG_GETSTR(buffer);
 
@@ -862,7 +861,7 @@ void Debugger(void)
       FILE *fp;
       int ch;
 
-      (void)DBG_PRINT("Filename: ");
+      (void)WRAP_PRINTF("Filename: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
       if ((fp = fopen(buffer, "r")) == NULL)
@@ -870,7 +869,7 @@ void Debugger(void)
       while ((ch = fgetc(fp)) != EOF)
         MegaPutMem(addr++, (BYTE)ch);
       (void)fclose(fp);
-      (void)DBG_PRINT("%s: loaded at ,a$2000, l$%x\n", buffer, addr - 0x2000 - 1);
+      (void)WRAP_PRINTF("%s: loaded at ,a$2000, l$%x\n", buffer, addr - 0x2000 - 1);
       DBG_REFRESH();
       MegaQuitDetect = 0;
       done = 0;
@@ -882,7 +881,7 @@ void Debugger(void)
       int nsectors = 0;
       char bf[255];
 
-      (void)DBG_PRINT("New floppy filename: ");
+      (void)WRAP_PRINTF("New floppy filename: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
 
@@ -891,7 +890,7 @@ void Debugger(void)
         break;
       fclose(fnew);
 
-      (void)DBG_PRINT("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
+      (void)WRAP_PRINTF("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(bf);
       if (bf[0] == '1')
@@ -929,7 +928,7 @@ void Debugger(void)
       break;
     }
     case 't': /* trace file */
-      (void)DBG_PRINT("Filename: ");
+      (void)WRAP_PRINTF("Filename: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
       if ((DebugFile = fopen(buffer, "w")) == NULL)
@@ -975,8 +974,9 @@ void Debugger(void)
   }
 traceout:
 #ifndef USE_GL
-  raw();
   noecho();
   nonl();
+  reset_prog_mode();
+  refresh();
 #endif
 }

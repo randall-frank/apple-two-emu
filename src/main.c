@@ -47,6 +47,7 @@
  */
 
 #include "apple.h"
+#include "cdrom.h"
 #ifndef USE_GL
 #ifdef USE_NCURSES
 #include <ncurses.h>
@@ -59,14 +60,13 @@
 int main(int argc, char *argv[])
 {
   short int byte;
-  int loadCD;  /* load the file CDROM to 0xc100-0xffff ROM */
+  int loadCDfile = 0;  /* load the file CDROM to 0xc100-0xffff ROM */
   int i, addr; /* Loop iterators */
   int refdelay = REF_DELAY;
   FILE *fp;
   char *D0FILE = "CDROM";
 
   BeepNoise = 1;
-  loadCD = 1;
   /* Interpret args: 'invokename [-t] [-s]' */
   for (i = 1; i <= argc - 1; i++)
   {
@@ -83,8 +83,8 @@ int main(int argc, char *argv[])
   }
 
   /* Print banner message: */
-  (void)fprintf(stderr, "%s: Apple //e Emulation - v2.0\n",
-                argv[0]);
+  (void)fprintf(stderr, "%s: Apple //e Emulation - v%s\n",
+                argv[0], A2E_VERSION);
 
 #ifndef USE_GL
   (void)initscr();
@@ -93,7 +93,7 @@ int main(int argc, char *argv[])
   /*--------------------------------------------------*\
     Load the 'ROM' with the appropriate 6502 code:
   \*--------------------------------------------------*/
-  if (loadCD == 1)
+  if (loadCDfile == 1)
   {
     /* start in apple //e mode */
     D0FILE = "CDROM";
@@ -106,15 +106,18 @@ int main(int argc, char *argv[])
     for (addr = 0xc100; addr <= 0xffff; addr++)
       Rom[addr - 0xc000] = fgetc(fp);
     (void)fclose(fp);
-    /* patch the rom to prevent it from booting slot 7 */
-    if (Rom[0xfab5 - 0xc000] == 0xc8)
-      Rom[0xfab5 - 0xc000] = 0xc1;
+
   }
   else
   {
-    MegaShutDown();
-    exit(1);
+    for (addr = 0xc100; addr <= 0xffff; addr++)
+      Rom[addr - 0xc000] = cdrom[addr - 0xc100];
   };
+
+  /* patch the rom to prevent it from booting slot 7 */
+  if (Rom[0xfab5 - 0xc000] == 0xc8)
+    Rom[0xfab5 - 0xc000] = 0xc1;
+
   /*--------------------------------------------------*\
     load prodos at $2000
   \*--------------------------------------------------*/
@@ -164,7 +167,7 @@ int main(int argc, char *argv[])
 #endif
     if (MegaQuitDetect || DebugSingle || DebugTrace)
     {
-      Debugger();
+      Debugger();    
     }
   }
 

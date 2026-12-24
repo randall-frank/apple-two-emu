@@ -72,7 +72,7 @@ GRAPHICS_SRC = [
 ]
 
 RO_ASSETS = [
-    os.path.join('disks', 'CDROM'),
+    # os.path.join('disks', 'CDROM'),
     os.path.join('disks', 'PRODOS'),
 ]
 

@@ -3,6 +3,9 @@
  *apple.h -- Globals' xdefs and equates for system calls for Apple ][ Emulator
  */
 
+#define A2E_VERSION  "2.01"
+
+
 /* Character which ends the emulation: */
 
 #define		MEGAQUITKEY		001		/* Control-A */
@@ -34,6 +37,12 @@
 
 #define BYTE unsigned char
 #define ADDR int
+
+#ifdef USE_GL
+#define WRAP_PRINTF printf
+#else
+#define WRAP_PRINTF printw
+#endif
 
 
 /* 6502 Globals: */
