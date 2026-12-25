@@ -118,20 +118,6 @@ int main(int argc, char *argv[])
   if (Rom[0xfab5 - 0xc000] == 0xc8)
     Rom[0xfab5 - 0xc000] = 0xc1;
 
-  /*--------------------------------------------------*\
-    load prodos at $2000
-  \*--------------------------------------------------*/
-  if ((fp = fopen("PRODOS", "r")) == NULL)
-  {
-    MegaShutDown();
-    fprintf(stderr, "Unable to read the file: PRODOS\n");
-    exit(1);
-  };
-  addr = 0x2000;
-  while ((byte = fgetc(fp)) != EOF)
-    MegaPutMem(addr++, byte);
-  (void)fclose(fp);
-
   /* Make sure banner message is seen: */
   sleep(1);
 

@@ -929,10 +929,10 @@ void Put0400(register ADDR addr, BYTE data, int rbank)
 
 static unsigned char io_buffer[512];
 
-FILE *disk1 = NULL;  /* slot 7, drive 1 280 block 5.25 floppy   */
+FILE *disk1 = NULL; /* slot 7, drive 1 280 block 5.25 floppy   */
 int disk1_sectors = 0;
 int disk1_po_order = 0;
-FILE *disk2 = NULL;  /* slot 7, drive 2 1024 blocks "hard disk" */
+FILE *disk2 = NULL; /* slot 7, drive 2 1024 blocks "hard disk" */
 int disk2_sectors = 0;
 int disk2_po_order = 0;
 
@@ -952,12 +952,13 @@ FILE *s5d2 = NULL;
 int s5d2_sectors = 0;
 int s5d2_po_order = 0;
 
+// TODO: should [WB] and [V###] be supported in the disk image name?
 FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
 {
   *nsectors = 0;
   *is_prodos_order = 0;
   FILE *f = fopen(filename, "r+");
-  if (!f) 
+  if (!f)
   {
     WRAP_PRINTF("Unable to open %s for r/w access\n", filename);
     return f;
@@ -982,10 +983,9 @@ FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
 /* convert a track DOS33 sector to ProDOS sector number (and back) */
 static int po_to_do_interleave[16] = {
     0x0, 0xe, 0xd, 0xc, 0xb, 0xa, 0x9, 0x8,
-    0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf
-};
+    0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xf};
 
-static long block_to_offset(int block, int in_po_order, int which_sector) 
+static long block_to_offset(int block, int in_po_order, int which_sector)
 {
   if (in_po_order)
   {
@@ -1002,36 +1002,70 @@ static long block_to_offset(int block, int in_po_order, int which_sector)
   return (4096 * track) + (256 * sector);
 }
 
+int block_io(FILE *fp, int is_po_order, int block, unsigned char *buffer, int write)
+{
+  long offset = block_to_offset(block, is_po_order, 0);
+  if (fseek(fp, offset, SEEK_SET) == -1)
+    return -1;
+  if (write)
+  {
+    if (fwrite(buffer, 256, 1, fp) != 1)
+      return -1;
+  }
+  else
+  {
+    if (fread(buffer, 256, 1, fp) != 1)
+      return -1;
+  }
+  offset = block_to_offset(block, is_po_order, 1);
+  if (fseek(fp, offset, SEEK_SET) == -1)
+    return -1;
+  if (write)
+  {
+    if (fwrite(buffer + 256, 256, 1, fp) != 1)
+      return -1;
+  }
+  else
+  {
+    if (fread(buffer + 256, 256, 1, fp) != 1)
+      return -1;
+  }
+  return 0;
+}
+
 void ProInit(void)
 {
   MegaPutMem(0x0043, (BYTE)0x70); /* boot disk */
   disk1 = open_disk_image("PRODOS.IMAGE.D1.po", &disk1_po_order, &disk1_sectors);
   disk2 = open_disk_image("PRODOS.IMAGE.D2.po", &disk2_po_order, &disk2_sectors);
   s5d1 = open_disk_image("s5d1.po", &s5d1_po_order, &s5d1_sectors);
-  s5d2 = open_disk_image("s5d2.po", &s5d2_po_order, &s5d2_sectors); 
+  s5d2 = open_disk_image("s5d2.po", &s5d2_po_order, &s5d2_sectors);
 }
 
 void Dos33init(void)
 {
   s6d1 = open_disk_image("s6d1.po", &s6d1_po_order, &s6d1_sectors);
-  s6d2 = open_disk_image("s6d2.po", &s6d2_po_order, &s6d2_sectors); 
+  s6d2 = open_disk_image("s6d2.po", &s6d2_po_order, &s6d2_sectors);
 }
 
 void ProFormat(int drive, int slot)
 {
   int numblocks;
+  int in_po_order = 0;
   FILE *disk;
 
   disk = 0;
   if (slot == 0x70)
   {
     disk = drive ? disk2 : disk1;
-    numblocks = drive ? disk2_sectors/2 : disk1_sectors/2;
+    numblocks = drive ? disk2_sectors / 2 : disk1_sectors / 2;
+    in_po_order = drive ? disk2_po_order : disk1_po_order;
   };
   if (slot == 0x50)
   {
     disk = drive ? s5d2 : s5d1;
-    numblocks = drive ? s5d2_sectors/2 : s5d1_sectors/2;
+    numblocks = drive ? s5d2_sectors / 2 : s5d1_sectors / 2;
+    in_po_order = drive ? s5d2_po_order : s5d1_po_order;
   };
   if (disk == 0)
   {
@@ -1041,9 +1075,16 @@ void ProFormat(int drive, int slot)
   };
 
   /* write a file of zeros of the desired size */
-  fseek(disk, 0, SEEK_SET);
   memset(io_buffer, 0, sizeof(io_buffer));
-  fwrite(io_buffer, sizeof(io_buffer), numblocks, disk);
+  for (int i = 0; i < numblocks; i++)
+  {
+    if (block_io(disk, in_po_order, i, io_buffer, 1) < 0) 
+    {
+      _setC_(1);
+      A = 39;
+      return;
+    }
+  }
 
   _setC_(0);
   A = 0;
@@ -1062,7 +1103,7 @@ void ProRead(int drive, int slot)
     disk = drive ? disk2 : disk1;
     in_po_order = drive ? disk2_po_order : disk1_po_order;
   }
-  if (slot == 0x50) 
+  if (slot == 0x50)
   {
     disk = drive ? s5d2 : s5d1;
     in_po_order = drive ? s5d2_po_order : s5d1_po_order;
@@ -1074,20 +1115,11 @@ void ProRead(int drive, int slot)
     return;
   };
 
-  long offset = block_to_offset(block, in_po_order, 0);
-  fseek(disk, offset, SEEK_SET);
-  size_t count = fread(io_buffer, 1, 256, disk);
-  if (count != 256)
+  if (block_io(disk, in_po_order, block, io_buffer, 0) < 0) 
   {
-    // TODO: handle error
-  }
-
-  offset = block_to_offset(block, in_po_order, 1);
-  fseek(disk, offset, SEEK_SET);
-  count = fread(io_buffer+256, 1, 256, disk);
-  if (count != 256)
-  {
-    // TODO: handle error
+    _setC_(1);
+    A = 39;
+    return;
   }
 
   for (i = 0; i < 512; i++)
@@ -1111,7 +1143,7 @@ void ProWrite(int drive, int slot)
     disk = drive ? disk2 : disk1;
     in_po_order = drive ? disk2_po_order : disk1_po_order;
   }
-  if (slot == 0x50) 
+  if (slot == 0x50)
   {
     disk = drive ? s5d2 : s5d1;
     in_po_order = drive ? s5d2_po_order : s5d1_po_order;
@@ -1127,12 +1159,12 @@ void ProWrite(int drive, int slot)
   {
     io_buffer[i] = MegaGetMem(buf + i);
   }
-  long offset = block_to_offset(block, in_po_order, 0);
-  fseek(disk, offset, SEEK_SET);
-  fwrite(io_buffer, 1, 256, disk);
-  offset = block_to_offset(block, in_po_order, 1);
-  fseek(disk, offset, SEEK_SET);
-  fwrite(io_buffer+256, 1, 256, disk);
+  if (block_io(disk, in_po_order, block, io_buffer, 1) < 0) 
+  {
+    _setC_(1);
+    A = 39;
+    return;
+  }
 
   _setC_(0); /* CLC */
   A = 0;
@@ -1155,9 +1187,9 @@ void ProStatus(int drive, int slot)
   };
 
   if (slot == 0x70)
-    numblocks = drive ? disk2_sectors/2 : disk1_sectors/2;
+    numblocks = drive ? disk2_sectors / 2 : disk1_sectors / 2;
   if (slot == 0x50)
-    numblocks = drive ? s5d2_sectors/2 : s5d1_sectors/2;
+    numblocks = drive ? s5d2_sectors / 2 : s5d1_sectors / 2;
 
   _setC_(0); /* CLC */
   A = 0;     /* LDA #0 */
@@ -1189,7 +1221,6 @@ void prodos(void)
   }
 }
 
-
 // number of sectors is track 0, sector 0, byte $ff ($09)
 // target MSB is track 0, sector 0, byte $fe ($B6)
 void bootdos33(void)
@@ -1203,7 +1234,8 @@ void bootdos33(void)
   for (int i = 0; i <= num_sectors; i++)
   {
     int offset = i;
-    if (s6d1_po_order) offset = po_to_do_interleave[offset];
+    if (s6d1_po_order)
+      offset = po_to_do_interleave[offset];
     fseek(s6d1, offset * 256, SEEK_SET);
     for (int byte = 0; byte <= 255; byte++)
     {
@@ -1217,21 +1249,66 @@ void bootdos33(void)
   X = 0x60;
 }
 
+
+int read_prodos_file(FILE *fp, int is_po_order)
+{
+  unsigned char dir_block[512];
+  int next_dir_block = 2;
+
+  while(next_dir_block) 
+  {
+    /* Read the volume header block */
+    block_io(fp, is_po_order, next_dir_block, dir_block, 0);
+    next_dir_block = dir_block[2] + 256 * dir_block[3];
+
+    /* walk the file descriptors, looking for PRODOS */
+    int offset = 4;
+    int count = 13;
+    while (count)
+    {
+      /* is this 'PRODOS'? (sapling file with 6 character name) */
+      if (dir_block[offset+0] == 0x26)
+      {
+        /* check filename */
+        if ((dir_block[offset+1] == 'P') &&
+            (dir_block[offset+2] == 'R') &&
+            (dir_block[offset+3] == 'O') &&
+            (dir_block[offset+4] == 'D') &&
+            (dir_block[offset+5] == 'O') &&
+            (dir_block[offset+6] == 'S'))  
+        {
+          /* read the sapling block list */
+          unsigned char block_list[512];
+          int idx_block = dir_block[offset + 0x11] + 256 * dir_block[offset + 0x12];
+          int num_blocks = dir_block[offset + 0x13] + 256 * dir_block[offset + 0x14];
+          int addr = 0x2000;
+          block_io(fp, is_po_order, idx_block, block_list, 0);
+          /* read the blocks into memory */
+          for (int i = 0; i < num_blocks;i++)
+          {
+            int block = block_list[i] + 256 * block_list[i + 256];
+            block_io(fp, is_po_order, block, MMemory+addr, 0);
+            addr += 512;
+          }
+          return 0;
+        }
+      }
+      offset += 0x27;
+      count -= 1;      
+    }
+  }
+  return -1;
+}
+
 void bootprodos(void)
 {
-  FILE *fp;
-  int addr, byte;
-
-  if ((fp = fopen("PRODOS", "r")) == NULL)
+  if (read_prodos_file(disk1, disk1_po_order) < 0) 
   {
-    MegaShutDown();
-    exit(1);
-  };
-  addr = 0x2000;
-  while ((byte = fgetc(fp)) != EOF)
-    MMemory[addr++] = byte;
-  (void)fclose(fp);
-
+    WRAP_PRINTF("Unable to find PRODOS file.\n");
+    MegaPutMem((ADDR)0x3f4, (BYTE)0);
+    CPUReset();
+    return;
+  }
   PPC = 0x2000;
   MegaPutMem(0x0043, (BYTE)0x70); /* boot disk */
 }
@@ -1251,17 +1328,17 @@ void dos33(void)
   int track = MegaGetMem(ad + 4);
   int sector = MegaGetMem(ad + 5);
   int dest = MegaGetMem(ad + 8) + (MegaGetMem(ad + 9) * 256);
-  int bytes = MegaGetMem(ad + 11);
+  int bytes = MegaGetMem(ad + 0x0b);
   if (bytes == 0)
     bytes = 256;
   /* note ignore the bytes parameter... */
   bytes = 256;
-  int cmd = MegaGetMem(ad + 12);
+  int cmd = MegaGetMem(ad + 0x0c);
   /* assume the cmd went ok */
-  MegaPutMem(ad + 13, 0);
-  MegaPutMem(ad + 14, drive); /* return new last s,d,v */
-  MegaPutMem(ad + 15, slot);
-  MegaPutMem(ad + 16, drive); /* returned vol # is same as drive # */
+  MegaPutMem(ad + 0x0d, 0);  /* error code */
+  MegaPutMem(ad + 0x0e, 254); /* volume number */
+  MegaPutMem(ad + 0x0f, slot);
+  MegaPutMem(ad + 0x10, drive); /* returned vol # is same as drive # */
   _setC_(0);
   if ((cmd == 0) || (cmd == 4))
     return; /* seek and init ok */
@@ -1287,11 +1364,12 @@ void dos33(void)
     po_order = s5d1_po_order;
   }
   if ((slot == 0x50) && (drive == 2))
-  {  
+  {
     fid = s5d2;
     po_order = s5d2_po_order;
   }
-  if (po_order) sector = po_to_do_interleave[sector];
+  if (po_order)
+    sector = po_to_do_interleave[sector];
   /* i/o error */
   if (fid == 0)
   {
@@ -1299,7 +1377,7 @@ void dos33(void)
     _setC_(1);
     return;
   };
-    // Offset to the start of the track and sector in the image
+  // Offset to the start of the track and sector in the image
   long pos = (track * 4096L) + (sector * 256L);
   /* set position */
   (void)fseek(fid, (long)(pos), SEEK_SET);

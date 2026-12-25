@@ -70,13 +70,10 @@ Clone the repo and build it completely with:
 
 On most systems make should run ok. 
 
-Two files are needed for the emulator to run.  The first is a copy of the CDROM 
+One file is needed for the emulator to run.  That is a copy of the CDROM 
 from an enhanced //e.  ROMs from //c, unenhanced //e, and ][+ machines 
 will NOT work.  Instructions on preparing the files are included at the end of 
-this document, but a copy is included in the **disks** directory.  You must also 
-provide a copy of the file PRODOS from any bootable PRODOS disk.  This must be 
-a binary copy off a booting PRODOS disk transferred to the UNIX machine and 
-named 'PRODOS'.  This is included in the **disks** directory as well.
+this document, but a copy is included in the **disks** directory. 
 
 You are now ready to run the emulator.  The syntax is as follows:
 
@@ -170,9 +167,10 @@ volume.  Slot 6 drive 2 is a 1024 block quasi-hard drive. If the files 's5d1'
 and/or 's5d2' exist they will be mounted as 280 block disks under slot 5.  And 
 as usual the aux memory will be set up as /RAM.
 
-PRODOS is booted by loading the data in the UNIX file 'PRODOS' into memory at 
-$2000 and jumping to it with some zero page variables set.  PRODOS UNIX files 
-are just a block by block binary dump of the data on the 5.25 disk. 
+ProDOS is booted by extracting the **PRODOS** file from the s7d1 disk image,
+loading it into memory at $2000 and jumping to it with some zero page variables 
+set.  If the file is not included in the disk image, the emulator will not
+be able to boot ProDOS.
 
 
 //e Emulation
@@ -194,8 +192,8 @@ longer necessary as the arrow keys are mapped correctly and mouse buttons map to
 the apple keys.
 
 
-Obtain the needed CDROM and PRODOS files
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Obtain the needed CDROM file
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
    1) Boot your //e into PRODOS
    2) Get the CDROM file with the following commands:
@@ -208,7 +206,7 @@ Obtain the needed CDROM and PRODOS files
          * c006:0
          * bsave cdrom,a$2100,l$3f00
 
-   3) Use you favorite modem program to transfer the files 'cdrom' and 'prodos' as 
+   3) Use you favorite modem program to transfer the file 'cdrom' as 
       binary data onto the host system.
 
 
@@ -340,7 +338,8 @@ TODO
 
 - Rework the SDL implementation to use threads, cycle accurate timing, sound
 - Add color and perhaps DHGR support to SDL version
-- Boot ProDOS from the PRODOS file inside of the disk image
+- Add support for write protected disk images and DOS33 images with volume numbers
+- Add 2IMG file format support
 
 License
 -------

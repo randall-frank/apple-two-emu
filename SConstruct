@@ -73,7 +73,7 @@ GRAPHICS_SRC = [
 
 RO_ASSETS = [
     # os.path.join('disks', 'CDROM'),
-    os.path.join('disks', 'PRODOS'),
+    # os.path.join('disks', 'PRODOS'),
 ]
 
 # Writable disk images are only seeded into bin/ when missing so local
