@@ -169,6 +169,7 @@ The following function keys are supported:
 
 
 - F1: Reset (alt=oa works as well)
+- F2: toggle HGR color/b&w
 - F3: Access the debugger
 - F4: Shutdown the emulator
 - F6: Boot slot 6
@@ -328,7 +329,7 @@ Performance Note
 
 Graphics emulation is performed by buffering all writes to video
 memory into graphics buffers.  The screen is updated periodically
-via pixel blit calls from those buffers.  This update is triggered
+via pixel blt calls from those buffers.  This update is triggered
 via timing.  The rate of update is controlled
 via the SDL event loop (every REFRESH_INTERVAL_MS milliseconds). 
 In the long run, the update needs to be moved into a thread, but
@@ -340,7 +341,6 @@ TODO
 ----
 
 - Rework the SDL implementation to use threads, cycle accurate timing, sound
-- Add color and perhaps DHGR support to SDL version
 - Add support for write protected disk images and DOS33 images with volume numbers
 - Add 2IMG file format support
 - Support file dialogs (move to SDL3?)

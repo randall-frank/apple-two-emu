@@ -17,6 +17,7 @@
 
 /* Display geometry */
 #define SCREEN_W 560
+#define SCREEN_W_RAW 280
 #define SCREEN_H 192
 #define WIN_W 560
 #define WIN_H 384
@@ -33,29 +34,29 @@
 
 /* Exported graphics globals (matching apple.h) */
 short tpage[SCREEN];
+/*
+    'pre-image' with one byte per pixel, the lowest order bit is 1 if the pixel is 1,
+    the high order bit is the bye high order bit.  No pixel scaling applied here.
+*/
+BYTE hgr1_raw[SCREEN_W_RAW * SCREEN_H];
+BYTE hgr2_raw[SCREEN_W_RAW * SCREEN_H];
+/* 'Computed' colors (index into the palette[] array) for HGR1 and HGR2 */
 short hgr1[SCREEN];
 short hgr2[SCREEN];
+/* the pri.font and alt.font file contents */
 extern short pri_charset[256][56];
 extern short alt_charset[256][56];
+/* for a given address in hgr space, the offset into hgr1/hgr2 */
 int hgr_tab[8192];
+/* for a given address in hgr space, the offset into hgr1_raw/hgr2_raw */
+int hgr_raw_tab[8192];
+
+/* toggle HGR between color and B&W */
+int color_hgr = 1;
 
 /* Apple //e lo-res color index -> IrisGL colormap index mapping */
 static const short Lres[16] = {
     0, 1, 4, 13, 2, 15, 14, 12, 11, 9, 8, 5, 10, 3, 6, 7};
-
-/* Color mapping notes:
-Color  COLOR=  HCOLOR=)  4-Bit NTSC Pattern
-Black    0      0           0000
-Green   12      1           0011
-Violet   3      2           1100
-White   15      3           1111
-Black    0      4           0000
-Cyan     6      6           0110
-Orange   9      5           1001
-White   15      7           1111
-*/
-static const short Hres[8] = {
-    0, 10, 13, 7, 0, 14, 9, 7};
 
 /*
  * ARGB8888 palette indexed by IrisGL colormap index (0..15).
@@ -306,7 +307,8 @@ void init_graphics(void)
     /* Set up the HGR lookup table (bottom-up layout matching graphics.c) */
     for (x = 0; x < 8192; x++)
     {
-        hgr_tab[x] = -1; /* prime holes */
+        hgr_tab[x] = -1;     /* prime holes */
+        hgr_raw_tab[x] = -1; /* prime holes */
     }
     for (y = 0; y < SCREEN_H; y++)
     {
@@ -318,6 +320,7 @@ void init_graphics(void)
         for (x = 0; x < 40; x++)
         {
             hgr_tab[addr + x] = (((SCREEN_H - 1) - y) * SCREEN_W) + (x * 14);
+            hgr_raw_tab[addr + x] = (((SCREEN_H - 1) - y) * SCREEN_W_RAW) + (x * 7);
         }
     }
 
@@ -332,6 +335,7 @@ void init_graphics(void)
 
     WRAP_PRINTF("Function keys:\n\n");
     WRAP_PRINTF("F1: reset (alt=oa)\n");
+    WRAP_PRINTF("F2: toggle HGR color/b&w\n");
     WRAP_PRINTF("F3: debugger\n");
     WRAP_PRINTF("F4: shutdown\n");
     WRAP_PRINTF("F6: boot slot 6\n");
@@ -381,12 +385,6 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
 
     switch (sym)
     {
-    case SDLK_F3: /* F3: Quit */
-        if (key->repeat == 0)
-        {
-            MegaQuitDetect = 1;
-        }
-        break;
     case SDLK_F1: /* F5: reset, alt-reset */
         if (key->repeat == 0)
         {
@@ -396,6 +394,23 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
                 MegaPutMem((ADDR)0x3f4, (BYTE)0);
             }
             CPUReset();
+        }
+        break;
+    case SDLK_F2: /* F2: Toggle color/bw */
+        if (key->repeat == 0)
+        {
+            color_hgr = 1 - color_hgr;
+            /* rebuild the hgr images */
+            for (int addr = 0x2000; addr < 0x6000; addr++) 
+            {
+                MegaPutMem(addr, MegaGetMem(addr));
+            }
+        }
+        break;
+    case SDLK_F3: /* F3: Debugger */
+        if (key->repeat == 0)
+        {
+            MegaQuitDetect = 1;
         }
         break;
     case SDLK_F4: /* F4: shutdown */
@@ -647,82 +662,121 @@ void grTEXT(int data, int y, int x, int col80)
     }
 }
 
-#if 0
-static inline RGB get_artifact_color(int x, uint8_t high_bit) {
+/* Color mapping notes:
+Color  COLOR=  HCOLOR=)  4-Bit NTSC Pattern
+Black    0      0           0000
+Green   12      1           0011
+Violet   3      2           1100
+White   15      3           1111
+Black    0      4           0000
+Orange   9      5           1001
+Cyan     6      6           0110
+White   15      7           1111
+
+From hgr color to lowres color:
+*/
+static const short Hres[8] = {
+    0, 10, 13, 7, 0, 9, 14, 7};
+
+static short get_artifact_color(int x, BYTE high_bit)
+{
     bool is_odd = (x & 1) != 0;
-    if (high_bit == 0) {
-        return is_odd ? PALETTE_GREEN : PALETTE_VIOLET;
-    } else {
-        return is_odd ? PALETTE_ORANGE : PALETTE_BLUE;
+    if ((high_bit & 0x80) == 0)
+    {
+        return is_odd ? Hres[1] : Hres[2];
+    }
+    else
+    {
+        return is_odd ? Hres[5] : Hres[6];
     }
 }
 
-void convert_hgr_scanline_to_rgb(const uint8_t hgr_line[40], uint8_t rgb_out[280 * 3]) {
-    uint8_t bits[280];
-    uint8_t high_bits[280];
-
-    // 1. Unpack 40 bytes into 280 pixels
-    for (int byte_idx = 0; byte_idx < 40; byte_idx++) {
-        uint8_t b = hgr_line[byte_idx];
-        uint8_t hb = (b >> 7) & 1;
-
-        for (int bit = 0; bit < 7; bit++) {
-            int x = byte_idx * 7 + bit;
-            bits[x] = (b >> bit) & 1;
-            high_bits[x] = hb;
-        }
-    }
-
-    // 2. Convert 280 bits to RGB values
-    for (int x = 0; x < 280; x++) {
-        uint8_t curr = bits[x];
-        uint8_t prev = (x > 0) ? bits[x - 1] : 0;
-        uint8_t next = (x < 279) ? bits[x + 1] : 0;
-
-        RGB color;
-
-        if (curr == 1) {
-            if (prev == 1 || next == 1) {
-                color = PALETTE_WHITE;
-            } else {
-                color = get_artifact_color(x, high_bits[x]);
+static void update_hgr_scanline(int y, int x0, int x1, BYTE *raw, short *hgr)
+{
+    BYTE *p_raw = raw + (y * SCREEN_W_RAW);
+    short *p_hgr = hgr + (y * SCREEN_W);
+    for (int i = x0; i < x1; i++)
+    {
+        int color = 0;
+        if ((i < 0) || (i > 279))
+            continue;
+        BYTE curr = p_raw[i];
+        BYTE prev = (i > 0) ? p_raw[i - 1] : (curr & 0x80);
+        BYTE next = (i < 279) ? p_raw[i + 1] : (curr & 0x80);
+        if ((curr & 1) == 1)
+        {
+            if (((prev & 1) == 1) || ((next & 1) == 1))
+            {
+                color = Hres[3];
             }
-        } else {
+            else
+            {
+                color = get_artifact_color(i, curr);
+            }
+        }
+        else
+        {
             // Handle 1-0-1 color fill between same-colored pixels
-            if (prev == 1 && next == 1) {
-                color = get_artifact_color(x - 1, high_bits[x - 1]);
-            } else {
-                color = PALETTE_BLACK;
+            if (((prev & 1) == 1) || ((next & 1) == 1))
+            {
+                color = get_artifact_color(i - 1, prev);
+            }
+            else
+            {
+                color = Hres[0];
             }
         }
-
-        rgb_out[x * 3 + 0] = color.r;
-        rgb_out[x * 3 + 1] = color.g;
-        rgb_out[x * 3 + 2] = color.b;
+        p_hgr[i * 2] = color;
+        p_hgr[i * 2 + 1] = color;
     }
 }
-#endif
 
-// Handle a byte store into the graphics memory space
-// TODO: Color and DHGR
+/* update the raw pixel buffers */
 void grHGR(ADDR addr, BYTE data)
 {
     if (!gr_initialized)
         return;
 
-    // what is the offset into the color buffer for this address
-    int idx = hgr_tab[addr & 0x1fff];
-    // screen hole check
-    if (idx == -1)
-        return;
-
-    int tdata = data;
-    short *buf = (addr > 0x3fff) ? hgr2 : hgr1;
-    for (int i = 0; i <= 6; i++)
+    if (color_hgr)
     {
-        short color = (tdata & 1) ? 7 : 0;
-        buf[idx++] = color;
-        buf[idx++] = color;
-        tdata >>= 1;
+        /* what is the offset into the color buffer for this address */
+        int idx = hgr_raw_tab[addr & 0x1fff];
+        /* pixel location */
+        int row = idx / SCREEN_W_RAW;
+        int col = idx % SCREEN_W_RAW;
+        /* screen hole check */
+        if (idx == -1)
+            return;
+
+        int tdata = data;
+        BYTE *buf = (addr > 0x3fff) ? hgr2_raw : hgr1_raw;
+        for (int i = 0; i <= 6; i++)
+        {
+            /* save the pixel and the high order bit */
+            BYTE pixel = (tdata & 1) | (data & 0x80);
+            buf[idx++] = pixel;
+            tdata >>= 1;
+        }
+        /* update hgr1/hgr2 from raw buffers */
+        short *out = (addr > 0x3fff) ? hgr2 : hgr1;
+        update_hgr_scanline(row, col - 1, col + 8, buf, out);
+    }
+    else
+    {
+        // what is the offset into the color buffer for this address
+        int idx = hgr_tab[addr & 0x1fff];
+        // screen hole check
+        if (idx == -1)
+            return;
+
+        int tdata = data;
+        short *buf = (addr > 0x3fff) ? hgr2 : hgr1;
+        for (int i = 0; i <= 6; i++)
+        {
+            short color = (tdata & 1) ? 7 : 0;
+            buf[idx++] = color;
+            buf[idx++] = color;
+            tdata >>= 1;
+        }
     }
 }
