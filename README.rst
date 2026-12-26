@@ -136,6 +136,45 @@ Debugger Commands
 - ? (or h): This list
 
 
+Graphics (SDL) version specifics
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This information is specific to the graphics version of the
+Apple //e simulator.  In particular, the SDL implementation 
+as the IrisGL version has been deprecated.
+
+The graphical version of the simulator has all the features of the
+curses version with the following additions:
+
+1) Black and white HIRES graphics with support for page flipping
+
+2) Color LORES graphics (page 1 only)
+
+3) Joystick emulation.  The position of the mouse pointer
+   within the emulation window is proportional to the
+   current position of the joystick.  The left mouse
+   button can be used to quickly center the joystick.
+   Joystick buttons are emulated via the right and left
+   alt keys (thus the open and closed Apple keys are
+   mapped to the ALT keys).
+
+4) Mousetext emulation.  The files pri.font and alt.font
+   describe the fonts used in the emulator in a simple
+   user-editable format.  An Apple //e mouse is not
+   supported.
+
+5) Arrow key emulation.  The arrow keys now work properly.
+
+The following function keys are supported:
+
+
+- F1: Reset (alt=oa works as well)
+- F3: Access the debugger
+- F4: Shutdown the emulator
+- F6: Boot slot 6
+- F7: Boot slot 7
+
+
 DOS 3.3 Emulation
 ^^^^^^^^^^^^^^^^^
 
@@ -284,42 +323,6 @@ Note: Locations $c0fe and $c0fd return the value $60 (RTS) so it is
 safe to JMP to them.  See the file extras.c for details on both of these
 extensions.
 
-
-Graphics version specific stuff
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-This information is specific to the graphics version of the
-Apple //e simulator.  In particular, the SDL implementation 
-as the IrisGL version has been deprecated.
-
-The graphical version of the simulator has all the features of the
-curses version with the following additions:
-
-1) Black and white HIRES graphics with support for page flipping
-
-2) Color LORES graphics (page 1 only)
-
-3) Joystick emulation.  The position of the mouse pointer
-   within the emulation window is proportional to the
-   current position of the joystick.  The left mouse
-   button can be used to quickly center the joystick.
-   Joystick buttons are also emulated via the left and
-   center mouse buttons and by the F1 and F2 function
-   keys.
-
-4) Mousetext emulation.  The files pri.font and alt.font
-   describe the fonts used in the emulator in a simple
-   user-editable format.
-
-5) Arrow key emulation.  The arrow keys now work properly.
-
-6) Access to the debugger.  The old debugger still exists in
-   this version of the simulator.  To access it you
-   press the F3 key.  You may then interact with the
-   debugger through the text port of the shell used to
-   launch the program.
-
-
 Performance Note
 """"""""""""""""
 
@@ -340,6 +343,7 @@ TODO
 - Add color and perhaps DHGR support to SDL version
 - Add support for write protected disk images and DOS33 images with volume numbers
 - Add 2IMG file format support
+- Support file dialogs (move to SDL3?)
 
 License
 -------

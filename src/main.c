@@ -76,19 +76,13 @@ int main(int argc, char *argv[])
       BeepNoise = 0;
     else
     {
-      (void)fprintf(stderr, "Usage: %s [-t] [-s]\n",
-                    argv[0]);
+      fprintf(stderr, "Usage: %s [-t] [-s]\n", argv[0]);
       exit(1);
     }
   }
 
   /* Print banner message: */
-  (void)fprintf(stderr, "%s: Apple //e Emulation - v%s\n",
-                argv[0], A2E_VERSION);
-
-#ifndef USE_GL
-  (void)initscr();
-#endif
+  printf("%s: Apple //e Emulation - v%s\n", argv[0], A2E_VERSION);
 
   /*--------------------------------------------------*\
     Load the 'ROM' with the appropriate 6502 code:
@@ -122,10 +116,14 @@ int main(int argc, char *argv[])
   sleep(1);
 
   /* Initialize the emulation: */
+#ifndef USE_GL
+  initscr();
+#endif
 #ifdef USE_GL
   init_graphics();
 #endif
   MegaStartUp();
+  dosver = 0;
   CPUReset();
 #ifndef USE_GL
   nonl();

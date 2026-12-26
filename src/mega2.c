@@ -1306,6 +1306,7 @@ void bootprodos(void)
   {
     WRAP_PRINTF("Unable to find PRODOS file.\n");
     MegaPutMem((ADDR)0x3f4, (BYTE)0);
+    dosver = 0;
     CPUReset();
     return;
   }

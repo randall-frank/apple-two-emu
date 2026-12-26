@@ -824,13 +824,13 @@ void Debugger(void)
     out = DebugFile;
 
   if (DebugTrace)
-    (void)fprintf(out, "A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
+    fprintf(out, "A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
   if (!DebugTrace)
-    (void)WRAP_PRINTF("A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
+    WRAP_PRINTF("A=%2X Y=%2X X=%2X S=%2X P=%2X :", A, Y, X, S, P);
   DebugDisasm(out);
   if (!DebugTrace && !DebugSingle)
   {
-    (void)WRAP_PRINTF("Apple //e Emulator Debugger\n");
+    WRAP_PRINTF("Apple //e Emulator %s: Debugger\n", A2E_VERSION);
   }
 
   if (DebugTrace)
@@ -838,7 +838,7 @@ void Debugger(void)
 
   while (!done)
   {
-    (void)WRAP_PRINTF("DBG> ");
+    WRAP_PRINTF("DBG> ");
     DBG_REFRESH();
     scancnt = DBG_GETSTR(buffer);
 
@@ -861,15 +861,15 @@ void Debugger(void)
       FILE *fp;
       int ch;
 
-      (void)WRAP_PRINTF("Filename: ");
+      WRAP_PRINTF("Filename: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
       if ((fp = fopen(buffer, "r")) == NULL)
         break;
       while ((ch = fgetc(fp)) != EOF)
         MegaPutMem(addr++, (BYTE)ch);
-      (void)fclose(fp);
-      (void)WRAP_PRINTF("%s: loaded at ,a$2000, l$%x\n", buffer, addr - 0x2000 - 1);
+      fclose(fp);
+      WRAP_PRINTF("%s: loaded at ,a$2000, l$%x\n", buffer, addr - 0x2000 - 1);
       DBG_REFRESH();
       MegaQuitDetect = 0;
       done = 0;
@@ -938,12 +938,14 @@ void Debugger(void)
       done = 0;
       break;
     case 'd': /* boot dos 3.3 */
+      dosver = 1;
       bootdos33();
       RamRead = 0;
       MegaQuitDetect = 0;
       done = 1;
       break;
     case 'p': /* boot ProDOS */
+      dosver = 2;
       bootprodos();
       RamRead = 0;
       MegaQuitDetect = 0;
@@ -952,6 +954,7 @@ void Debugger(void)
     case 'r': /* execute a RESET */
       /* dirty the power-up byte csum */
       MegaPutMem((ADDR)0x3f4, (BYTE)0);
+      dosver = 0;
       CPUReset();
       MegaQuitDetect = 0;
       done = 1;

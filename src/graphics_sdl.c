@@ -42,8 +42,8 @@ int hgr_tab[8192];
 /* Apple //e lo-res color index -> IrisGL colormap index mapping */
 static const short Lres[16] = {
     0, 1, 4, 13, 2, 15, 14, 12, 11, 9, 8, 5, 10, 3, 6, 7};
-    
-/* Color mapping notes: 
+
+/* Color mapping notes:
 Color  COLOR=  HCOLOR=)  4-Bit NTSC Pattern
 Black    0      0           0000
 Green   12      1           0011
@@ -329,6 +329,13 @@ void init_graphics(void)
     /* Initial screen draw */
     render_screen();
     last_refresh = SDL_GetTicks();
+
+    WRAP_PRINTF("Function keys:\n\n");
+    WRAP_PRINTF("F1: reset (alt=oa)\n");
+    WRAP_PRINTF("F3: debugger\n");
+    WRAP_PRINTF("F4: shutdown\n");
+    WRAP_PRINTF("F6: boot slot 6\n");
+    WRAP_PRINTF("F7: boot slot 7\n\n");
 }
 
 static void handle_keydown(const SDL_KeyboardEvent *key)
@@ -374,8 +381,47 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
 
     switch (sym)
     {
-    case SDLK_F3:
-        MegaQuitDetect = 1;
+    case SDLK_F3: /* F3: Quit */
+        if (key->repeat == 0)
+        {
+            MegaQuitDetect = 1;
+        }
+        break;
+    case SDLK_F1: /* F5: reset, alt-reset */
+        if (key->repeat == 0)
+        {
+            if (mod & KMOD_ALT)
+            {
+                /* dirty the power-up byte csum */
+                MegaPutMem((ADDR)0x3f4, (BYTE)0);
+            }
+            CPUReset();
+        }
+        break;
+    case SDLK_F4: /* F4: shutdown */
+        if (key->repeat == 0)
+        {
+            shutdown_graphics();
+            exit(0);
+        }
+        break;
+    case SDLK_F6: /* F6: boot slot 6 */
+        if (key->repeat == 0)
+        {
+            dosver = 1;
+            CPUReset();
+            bootdos33();
+            RamRead = 0;
+        }
+        break;
+    case SDLK_F7: /* F7: boot slot 7 */
+        if (key->repeat == 0)
+        {
+            dosver = 2;
+            CPUReset();
+            bootprodos();
+            RamRead = 0;
+        }
         break;
     case SDLK_RIGHT:
         MegaLastKey = 21 | 0x80;
@@ -522,7 +568,6 @@ void grC070(void)
     paddle1 = (float)y / (float)h;
 }
 
-
 // Handle a byte store into the text screen memory space
 /* data = char, x,y = pos, col80 = 1 is 80 columns */
 /* x = 0-79 (or 0-39 in 40-col), y = 0-23 */
@@ -601,7 +646,6 @@ void grTEXT(int data, int y, int x, int col80)
         }
     }
 }
-
 
 #if 0
 static inline RGB get_artifact_color(int x, uint8_t high_bit) {

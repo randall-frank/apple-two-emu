@@ -65,7 +65,6 @@ void CPUReset(void)
   A = X = Y = 0;
   S = 0xff;
   P = 0x30;
-  dosver = 0;
 
   /* set up the video & bank switching vars    */
   RamRead = 0;     /* Read ROM            */
