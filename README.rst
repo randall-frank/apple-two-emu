@@ -15,9 +15,11 @@ Simple 1990s Apple //e Emulator
    :target: https://scons.org
 
 
-.. image:: banner.png
-   :alt: Splash screen banner
-   :align: center
+.. raw:: html
+
+   <p align="center">
+     <img src="banner.png" style="height:auto;">
+   </p>
 
 
 Overview
