@@ -126,7 +126,7 @@ base_env.Append(CPPPATH=['src'])
 # ---------------------------------------------------------------------------
 
 def try_parse_config(env, tool, args):
-    """Run pkg-config/sdl2-config safely and merge its flags into env."""
+    """Run pkg-config safely and merge its flags into env."""
     if not shutil.which(tool):
         return False
     try:
@@ -173,17 +173,15 @@ def configure_curses(env, ncurses_mode, check_beep):
     conf.Finish()
 
 
-def configure_sdl2(env):
-    """Detect SDL2 compiler/linker flags for apple2eg."""
-    if try_parse_config(env, 'pkg-config', '--cflags --libs sdl2'):
-        return
-    if try_parse_config(env, 'sdl2-config', '--cflags --libs'):
+def configure_sdl3(env):
+    """Detect SDL3 compiler/linker flags for apple2eg."""
+    if try_parse_config(env, 'pkg-config', '--cflags --libs sdl3'):
         return
 
     conf = env.Configure()
-    if not conf.CheckLibWithHeader('SDL2', 'SDL.h', 'c'):
-        print('ERROR: SDL2 development headers/library not found.')
-        print('       Install libsdl2-dev (or equivalent), or build with:')
+    if not conf.CheckLibWithHeader('SDL3', 'SDL3/SDL.h', 'c'):
+        print('ERROR: SDL3 development headers/library not found.')
+        print('       Install libsdl3-dev (or equivalent), or build with:')
         print('       scons apple2e')
         Exit(1)
     conf.Finish()
@@ -281,9 +279,9 @@ if want_gl:
     gl_env.Append(CPPDEFINES=['USE_GL'])
 
     if not skip_config:
-        configure_sdl2(gl_env)
+        configure_sdl3(gl_env)
 
-    gl_dir = os.path.join(BUILD_DIR, "sdl2")
+    gl_dir = os.path.join(BUILD_DIR, "sdl3")
     gl_env.VariantDir(gl_dir, 'src', duplicate=0)
 
     # Generate graphics_fonts.c from pri.font and alt.font using build_font.c

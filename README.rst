@@ -1,9 +1,15 @@
 Simple 1990s Apple //e Emulator
 ===============================
-|MIT| |SCONS|
+|MIT| |SDL3| |SCONS|
+
 
 .. |MIT| image:: https://img.shields.io/badge/License-MIT-yellow.svg
    :target: https://opensource.org/licenses/MIT
+
+
+.. |SDL3| image:: https://img.shields.io/badge/SDL3-blue.svg
+   :target: https://www.libsdl.org
+
 
 .. |SCONS| image:: https://img.shields.io/badge/SCONS-red.svg
    :target: https://scons.org
@@ -33,7 +39,7 @@ machines we had in the office).  That version (2.0) was posted to Usenet in 1992
 
 36 years later the author retired and noticed those original sources on Asimov. 
 Humorously, they still pretty much compiled and ran.  The refreshed sources
-are included in this repo.  The original IrisGL was converted over to SDL2
+are included in this repo.  The original IrisGL was converted over to SDL3
 to modernize the graphics version.
 
 This is by no means a complete emulator.  It does not emulate sound,
@@ -140,7 +146,7 @@ Graphics (SDL) version specifics
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 This information is specific to the graphics version of the
-Apple //e simulator.  In particular, the SDL implementation 
+Apple //e simulator.  In particular, the SDL implementation, 
 as the IrisGL version has been deprecated.
 
 The graphical version of the simulator has all the features of the
@@ -343,7 +349,7 @@ TODO
 - Rework the SDL implementation to use threads, cycle accurate timing, sound
 - Add support for write protected disk images and DOS33 images with volume numbers
 - Add 2IMG file format support
-- Support file dialogs (move to SDL3?)
+- Support file dialogs
 
 License
 -------

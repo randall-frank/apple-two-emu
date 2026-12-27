@@ -1,5 +1,5 @@
 /*
- * graphics_sdl.c -- SDL2 replacement for the IrisGL graphics layer (graphics.c)
+ * graphics_sdl.c -- SDL3 replacement for the IrisGL graphics layer (graphics.c)
  *
  * Implements the USE_GL graphics interface declared in apple.h:
  *   Globals:  tpage, hgr1, hgr2, hgr_tab, pri_charset, alt_charset
@@ -9,11 +9,11 @@
  * Screen buffers (tpage, hgr1, hgr2) preserve the original IrisGL bottom-up
  * row ordering (row 0 at the bottom, row 191 at the top) so the exported
  * layout stays identical to graphics.c. Rows are flipped vertically when
- * uploaded to the top-down SDL2 streaming texture in render_screen().
+ * uploaded to the top-down SDL3 streaming texture in render_screen().
  */
 
 #include "apple.h"
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 /* Display geometry */
 #define SCREEN_W 560
@@ -63,7 +63,7 @@ static const short Lres[16] = {
  * Matches both the Lres[] mapping to Apple //e lo-res colors and the
  * original IrisGL font indices (0=black, 7=white, 4=blue, 3=yellow).
  */
-static const Uint32 palette[16] = {
+static const uint32_t palette[16] = {
     0xFF000000U, /*  0: Black       (Lres[0])  */
     0xFFE31E60U, /*  1: Magenta     (Lres[1])  */
     0xFF00A360U, /*  2: Dark Green  (Lres[4])  */
@@ -82,14 +82,14 @@ static const Uint32 palette[16] = {
     0xFF555555U  /* 15: Dark Gray   (Lres[5])  */
 };
 
-/* SDL2 state */
+/* SDL3 state */
 static SDL_Window *window = NULL;
+static SDL_Cursor *the_cursor = NULL;
 static SDL_Renderer *renderer = NULL;
 static SDL_Texture *texture = NULL;
-static SDL_AudioDeviceID audio_dev = 0;
+static SDL_AudioStream *audio_stream = NULL;
 static Sint16 beep_buf[BEEP_SAMPLES];
-static Uint32 framebuffer[SCREEN];
-static Uint32 last_refresh = 0;
+static uint64_t last_refresh = 0;
 static int gr_initialized = 0;
 
 static void shutdown_graphics(void)
@@ -99,15 +99,19 @@ static void shutdown_graphics(void)
 
     gr_initialized = 0;
 
-    if (audio_dev != 0)
+    if (audio_stream != NULL)
     {
-        SDL_CloseAudioDevice(audio_dev);
-        audio_dev = 0;
+        SDL_DestroyAudioStream(audio_stream);
+        audio_stream = NULL;
     }
     if (texture != NULL)
     {
         SDL_DestroyTexture(texture);
         texture = NULL;
+    }
+    if (the_cursor != NULL)
+    {
+        SDL_DestroyCursor(the_cursor);
     }
     if (renderer != NULL)
     {
@@ -125,7 +129,7 @@ static void shutdown_graphics(void)
 
 static void init_audio(void)
 {
-    SDL_AudioSpec want;
+    SDL_AudioSpec spec;
     int i, half_period;
 
     half_period = BEEP_SAMPLE_RATE / (BEEP_FREQ_HZ * 2);
@@ -137,26 +141,25 @@ static void init_audio(void)
         beep_buf[i] = ((i / half_period) & 1) ? 4096 : -4096;
     }
 
-    SDL_zero(want);
-    want.freq = BEEP_SAMPLE_RATE;
-    want.format = AUDIO_S16SYS;
-    want.channels = 1;
-    want.samples = 512;
+    spec.format = SDL_AUDIO_S16;
+    spec.channels = 1;
+    spec.freq = BEEP_SAMPLE_RATE;
 
-    audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
-    if (audio_dev != 0)
+    audio_stream = SDL_OpenAudioDeviceStream(
+        SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
+    if (audio_stream != NULL)
     {
-        SDL_PauseAudioDevice(audio_dev, 0);
+        SDL_ResumeAudioStreamDevice(audio_stream);
     }
 }
 
 void makenoise(void)
 {
-    if (audio_dev != 0)
+    if (audio_stream != NULL)
     {
-        if (SDL_GetQueuedAudioSize(audio_dev) < (Uint32)(sizeof(beep_buf) * 2))
+        if (SDL_GetAudioStreamQueued(audio_stream) < (int)(sizeof(beep_buf) * 2))
         {
-            SDL_QueueAudio(audio_dev, beep_buf, sizeof(beep_buf));
+            SDL_PutAudioStreamData(audio_stream, beep_buf, (int)sizeof(beep_buf));
         }
     }
     else
@@ -168,12 +171,16 @@ void makenoise(void)
 
 static void render_screen(void)
 {
-    int dst_y, src_y, x;
+    int dst_y, src_y, x, pitch;
+    BYTE *pixels;
     const short *hgr_buf;
     const short *src_row;
-    Uint32 *dst_row;
+    uint32_t *dst_row;
 
     if (renderer == NULL || texture == NULL)
+        return;
+
+    if (!SDL_LockTexture(texture, NULL, (void **)&pixels, &pitch))
         return;
 
     if ((TEXT != 0) || (HIRES == 0))
@@ -183,7 +190,7 @@ static void render_screen(void)
         {
             src_y = (SCREEN_H - 1) - dst_y;
             src_row = &tpage[src_y * SCREEN_W];
-            dst_row = &framebuffer[dst_y * SCREEN_W];
+            dst_row = (uint32_t *)(pixels + (size_t)dst_y * (size_t)pitch);
             for (x = 0; x < SCREEN_W; x++)
             {
                 dst_row[x] = palette[src_row[x] & 0x0F];
@@ -198,7 +205,7 @@ static void render_screen(void)
         {
             src_y = (SCREEN_H - 1) - dst_y;
             src_row = &hgr_buf[src_y * SCREEN_W];
-            dst_row = &framebuffer[dst_y * SCREEN_W];
+            dst_row = (uint32_t *)(pixels + (size_t)dst_y * (size_t)pitch);
             for (x = 0; x < SCREEN_W; x++)
             {
                 dst_row[x] = palette[src_row[x] & 0x0F];
@@ -208,7 +215,7 @@ static void render_screen(void)
         {
             src_y = (SCREEN_H - 1) - dst_y;
             src_row = &tpage[src_y * SCREEN_W];
-            dst_row = &framebuffer[dst_y * SCREEN_W];
+            dst_row = (uint32_t *)(pixels + (size_t)dst_y * (size_t)pitch);
             for (x = 0; x < SCREEN_W; x++)
             {
                 dst_row[x] = palette[src_row[x] & 0x0F];
@@ -223,7 +230,7 @@ static void render_screen(void)
         {
             src_y = (SCREEN_H - 1) - dst_y;
             src_row = &hgr_buf[src_y * SCREEN_W];
-            dst_row = &framebuffer[dst_y * SCREEN_W];
+            dst_row = (uint32_t *)(pixels + (size_t)dst_y * (size_t)pitch);
             for (x = 0; x < SCREEN_W; x++)
             {
                 dst_row[x] = palette[src_row[x] & 0x0F];
@@ -231,10 +238,64 @@ static void render_screen(void)
         }
     }
 
-    SDL_UpdateTexture(texture, NULL, framebuffer, SCREEN_W * (int)sizeof(Uint32));
+    SDL_UnlockTexture(texture);
     SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, texture, NULL, NULL);
+    SDL_RenderTexture(renderer, texture, NULL, NULL);
     SDL_RenderPresent(renderer);
+}
+
+static SDL_Cursor *create_single_point_cursor(bool white_pixel)
+{
+    uint8_t data[1] = {white_pixel ? 0x00 : 0x80}; // 0 = white, 1 = black (where mask is 1)
+    uint8_t mask[1] = {0x80};                      // 1 = visible, 0 = transparent
+
+    // Create an 8x1 cursor with the hotspot at (0, 0)
+    return SDL_CreateCursor(data, mask, 8, 1, 0, 0);
+}
+
+static SDL_Cursor *create_standard_arrow_cursor(void)
+{
+    // 16x16 standard arrow (2 bytes per row)
+    static const uint8_t arrow_data[32] = {
+        0x80, 0x00, // 10000000 00000000
+        0xC0, 0x00, // 11000000 00000000
+        0xA0, 0x00, // 10100000 00000000
+        0x90, 0x00, // 10010000 00000000
+        0x88, 0x00, // 10001000 00000000
+        0x84, 0x00, // 10000100 00000000
+        0x82, 0x00, // 10000010 00000000
+        0x81, 0x00, // 10000001 00000000
+        0x80, 0x80, // 10000000 10000000
+        0x83, 0xC0, // 10000011 11000000
+        0x92, 0x00, // 10010010 00000000
+        0xA9, 0x00, // 10101001 00000000
+        0xC9, 0x00, // 11001001 00000000
+        0x84, 0x80, // 10000100 10000000
+        0x04, 0x80, // 00000100 10000000
+        0x03, 0x00  // 00000011 00000000
+    };
+
+    static const uint8_t arrow_mask[32] = {
+        0x80, 0x00, // 10000000 00000000
+        0xC0, 0x00, // 11000000 00000000
+        0xE0, 0x00, // 11100000 00000000
+        0xF0, 0x00, // 11110000 00000000
+        0xF8, 0x00, // 11111000 00000000
+        0xFC, 0x00, // 11111100 00000000
+        0xFE, 0x00, // 11111110 00000000
+        0xFF, 0x00, // 11111111 00000000
+        0xFF, 0x80, // 11111111 10000000
+        0xFF, 0xC0, // 11111111 11000000
+        0xFE, 0x00, // 11111110 00000000
+        0xEF, 0x00, // 11101111 00000000
+        0xCF, 0x00, // 11001111 00000000
+        0x87, 0x80, // 10000111 10000000
+        0x07, 0x80, // 00000111 10000000
+        0x03, 0x00  // 00000011 00000000
+    };
+
+    // Hotspot at (0, 0) for the tip of the arrow
+    return SDL_CreateCursor(arrow_data, arrow_mask, 16, 16, 0, 0);
 }
 
 void init_graphics(void)
@@ -242,10 +303,13 @@ void init_graphics(void)
     char title[128];
     int x, y, y1, yr, y2, ys, addr;
 
-    /* Initialize SDL2 (audio is optional) */
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0)
+    SDL_SetHint(SDL_HINT_MOUSE_DEFAULT_SYSTEM_CURSOR, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, "0");
+
+    /* Initialize SDL3 (audio is optional) */
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
     {
-        if (SDL_Init(SDL_INIT_VIDEO) != 0)
+        if (!SDL_Init(SDL_INIT_VIDEO))
         {
             fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
             exit(1);
@@ -253,11 +317,7 @@ void init_graphics(void)
     }
 
     sprintf(title, "Simple Apple //e Emulator %s", A2E_VERSION);
-    window = SDL_CreateWindow(title,
-                              SDL_WINDOWPOS_UNDEFINED,
-                              SDL_WINDOWPOS_UNDEFINED,
-                              WIN_W, WIN_H,
-                              SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow(title, WIN_W, WIN_H, SDL_WINDOW_RESIZABLE);
     if (window == NULL)
     {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -265,24 +325,29 @@ void init_graphics(void)
         exit(1);
     }
 
-    renderer = SDL_CreateRenderer(window, -1,
-                                  SDL_RENDERER_ACCELERATED |
-                                      SDL_RENDERER_PRESENTVSYNC);
-    if (renderer == NULL)
+    the_cursor = create_single_point_cursor(true);
+    if (the_cursor)
     {
-        renderer = SDL_CreateRenderer(window, -1, 0);
+        SDL_SetCursor(the_cursor);
     }
+
+    renderer = SDL_CreateRenderer(window, NULL);
     if (renderer == NULL)
     {
         fprintf(stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError());
+        if (the_cursor)
+            SDL_DestroyCursor(the_cursor);
         SDL_DestroyWindow(window);
         window = NULL;
         SDL_Quit();
         exit(1);
     }
 
+    SDL_SetRenderVSync(renderer, 0);
+
     /* Preserve the 560x384 (2x vertical scale) aspect ratio when resized */
-    SDL_RenderSetLogicalSize(renderer, WIN_W, WIN_H);
+    SDL_SetRenderLogicalPresentation(renderer, WIN_W, WIN_H,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     texture = SDL_CreateTexture(renderer,
                                 SDL_PIXELFORMAT_ARGB8888,
@@ -292,6 +357,8 @@ void init_graphics(void)
     {
         fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
         SDL_DestroyRenderer(renderer);
+        if (the_cursor)
+            SDL_DestroyCursor(the_cursor);
         SDL_DestroyWindow(window);
         renderer = NULL;
         window = NULL;
@@ -299,7 +366,10 @@ void init_graphics(void)
         exit(1);
     }
 
-    if (SDL_WasInit(SDL_INIT_AUDIO) != 0)
+    /* Keep pixels crisp (SDL3 defaults to linear scaling) */
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+    if ((SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO) != 0)
     {
         init_audio();
     }
@@ -324,7 +394,7 @@ void init_graphics(void)
         }
     }
 
-    SDL_StartTextInput();
+    SDL_StartTextInput(window);
 
     gr_initialized = 1;
     atexit(shutdown_graphics);
@@ -344,15 +414,15 @@ void init_graphics(void)
 
 static void handle_keydown(const SDL_KeyboardEvent *key)
 {
-    SDL_Keycode sym = key->keysym.sym;
-    Uint16 mod = key->keysym.mod;
+    SDL_Keycode sym = key->key;
+    SDL_Keymod mod = key->mod;
 
     /* Ctrl combinations produce ASCII control codes (0x00..0x1F) */
-    if ((mod & KMOD_CTRL) != 0)
+    if ((mod & SDL_KMOD_CTRL) != 0)
     {
-        if (sym >= SDLK_a && sym <= SDLK_z)
+        if (sym >= SDLK_A && sym <= SDLK_Z)
         {
-            MegaLastKey = (BYTE)((sym - SDLK_a + 1) | 0x80);
+            MegaLastKey = (BYTE)((sym - SDLK_A + 1) | 0x80);
             return;
         }
         switch (sym)
@@ -386,9 +456,9 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
     switch (sym)
     {
     case SDLK_F1: /* F5: reset, alt-reset */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
-            if (mod & KMOD_ALT)
+            if (mod & SDL_KMOD_ALT)
             {
                 /* dirty the power-up byte csum */
                 MegaPutMem((ADDR)0x3f4, (BYTE)0);
@@ -397,31 +467,31 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
         }
         break;
     case SDLK_F2: /* F2: Toggle color/bw */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
             color_hgr = 1 - color_hgr;
             /* rebuild the hgr images */
-            for (int addr = 0x2000; addr < 0x6000; addr++) 
+            for (int addr = 0x2000; addr < 0x6000; addr++)
             {
                 MegaPutMem(addr, MegaGetMem(addr));
             }
         }
         break;
     case SDLK_F3: /* F3: Debugger */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
             MegaQuitDetect = 1;
         }
         break;
     case SDLK_F4: /* F4: shutdown */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
             shutdown_graphics();
             exit(0);
         }
         break;
     case SDLK_F6: /* F6: boot slot 6 */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
             dosver = 1;
             CPUReset();
@@ -430,7 +500,7 @@ static void handle_keydown(const SDL_KeyboardEvent *key)
         }
         break;
     case SDLK_F7: /* F7: boot slot 7 */
-        if (key->repeat == 0)
+        if (!key->repeat)
         {
             dosver = 2;
             CPUReset();
@@ -473,7 +543,7 @@ void do_event(void)
 {
     SDL_Event ev;
     int needs_redraw = 0;
-    Uint32 now;
+    uint32_t now;
 
     if (!gr_initialized)
         return;
@@ -482,22 +552,19 @@ void do_event(void)
     {
         switch (ev.type)
         {
-        case SDL_QUIT:
+        case SDL_EVENT_QUIT:
             shutdown_graphics();
             exit(0);
             break;
 
-        case SDL_WINDOWEVENT:
-            if (ev.window.event == SDL_WINDOWEVENT_EXPOSED ||
-                ev.window.event == SDL_WINDOWEVENT_RESIZED ||
-                ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
-            {
-                needs_redraw = 1;
-            }
+        case SDL_EVENT_WINDOW_EXPOSED:
+        case SDL_EVENT_WINDOW_RESIZED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            needs_redraw = 1;
             break;
 
-        case SDL_TEXTINPUT:
-            if ((SDL_GetModState() & KMOD_CTRL) == 0)
+        case SDL_EVENT_TEXT_INPUT:
+            if ((SDL_GetModState() & SDL_KMOD_CTRL) == 0)
             {
                 unsigned char ch = (unsigned char)ev.text.text[0];
                 if (ch >= 0x20 && ch < 0x7f)
@@ -507,16 +574,16 @@ void do_event(void)
             }
             break;
 
-        case SDL_KEYDOWN:
+        case SDL_EVENT_KEY_DOWN:
             handle_keydown(&ev.key);
             break;
 
-        case SDL_MOUSEBUTTONDOWN:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ev.button.button == SDL_BUTTON_MIDDLE)
             {
                 int w, h;
                 SDL_GetWindowSize(window, &w, &h);
-                SDL_WarpMouseInWindow(window, w / 2, h / 2);
+                SDL_WarpMouseInWindow(window, (float)w / 2.0f, (float)h / 2.0f);
             }
             break;
 
@@ -526,7 +593,7 @@ void do_event(void)
     }
 
     now = SDL_GetTicks();
-    if (needs_redraw || (Uint32)(now - last_refresh) >= REFRESH_INTERVAL_MS)
+    if (needs_redraw || (now - last_refresh) >= REFRESH_INTERVAL_MS)
     {
         render_screen();
         last_refresh = now;
@@ -535,8 +602,8 @@ void do_event(void)
 
 int grBUTTON(ADDR addr)
 {
-    Uint32 mbuttons;
-    const Uint8 *keys;
+    SDL_MouseButtonFlags mbuttons;
+    const bool *keys;
 
     if (!gr_initialized)
         return 0;
@@ -547,18 +614,19 @@ int grBUTTON(ADDR addr)
     switch (addr & 0xff)
     {
     case 0x61:
-        return (((mbuttons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0) ||
-                (keys[SDL_SCANCODE_LALT] != 0));
+        return (((mbuttons & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) != 0) ||
+                keys[SDL_SCANCODE_LALT]);
     case 0x62:
-        return (((mbuttons & SDL_BUTTON(SDL_BUTTON_RIGHT)) != 0) ||
-                (keys[SDL_SCANCODE_RALT] != 0));
+        return (((mbuttons & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) != 0) ||
+                keys[SDL_SCANCODE_RALT]);
     }
     return 0;
 }
 
 void grC070(void)
 {
-    int x, y, w, h;
+    float x, y;
+    int w, h;
 
     if (!gr_initialized || window == NULL)
         return;
@@ -570,17 +638,17 @@ void grC070(void)
         h = WIN_H;
 
     SDL_GetMouseState(&x, &y);
-    if (x < 0)
-        x = 0;
-    if (x > w)
-        x = w;
-    if (y < 0)
-        y = 0;
-    if (y > h)
-        y = h;
+    if (x < 0.0f)
+        x = 0.0f;
+    if (x > (float)w)
+        x = (float)w;
+    if (y < 0.0f)
+        y = 0.0f;
+    if (y > (float)h)
+        y = (float)h;
 
-    paddle0 = (float)x / (float)w;
-    paddle1 = (float)y / (float)h;
+    paddle0 = x / (float)w;
+    paddle1 = y / (float)h;
 }
 
 // Handle a byte store into the text screen memory space

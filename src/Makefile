@@ -19,7 +19,7 @@ OPT        = -O
 GL_OPT     = $(OPT)
 
 CURSES_LIB = -lcurses -ltermcap
-GL_LIB     = -lSDL2
+GL_LIB     = -lSDL3
 
 COMMON_SRC = main.c 6502.c mega2.c debug.c extras.c
 GL_SRC     = graphics.c

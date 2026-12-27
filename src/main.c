@@ -55,7 +55,7 @@
 #include <curses.h>
 #endif
 #endif
-#define REF_DELAY 2000
+#define REF_DELAY 20000
 
 int main(int argc, char *argv[])
 {
@@ -139,7 +139,7 @@ int main(int argc, char *argv[])
     if (!(--refdelay))
     {
       do_event();
-      refdelay = 75;
+      refdelay = REF_DELAY;
     }
 #else
     if (!(--refdelay))

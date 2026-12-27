@@ -964,7 +964,7 @@ FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors)
     return f;
   }
   /* is the file in ProDOS sector order? */
-  char *p = strrchr(filename, '.');
+  const char *p = strrchr(filename, '.');
   if (p)
   {
     if ((strcmp(p, ".po") == 0) || (strcmp(p, ".PO") == 0))
