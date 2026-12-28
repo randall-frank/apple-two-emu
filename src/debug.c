@@ -885,7 +885,7 @@ void Debugger(void)
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
 
-      Disk temp;
+      Disk temp = {0};
       if (open_disk_image(buffer, &temp) < 0)
         break;
       close_disk_image(&temp);

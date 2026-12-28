@@ -967,7 +967,10 @@ int close_disk_image(Disk *disk)
   if (!disk)
     return -1;
   if (disk->fp)
+  {
     fclose(disk->fp);
+    disk->fp = NULL;
+  }
   return 0;
 }
 
