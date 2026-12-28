@@ -4,7 +4,7 @@
  *(C) 1989 Ben Koning [556498717 408/738-1763 ben@apple.com]
  *
  * Modified 4/20/1990 Randy Frank randy@tessa.iaf.uiowa.edu
- *  Added 65c02 support and fxed bugs in ADC, SBC, PLP, and RTI emulation
+ *  Added 65c02 support and fixed bugs in ADC, SBC, PLP, and RTI emulation
  *
  */
 
@@ -37,6 +37,7 @@ int cycles[256] = {
 
 int A, X, Y, P, S;
 ADDR PPC;
+uint64_t total_cycles = 0;
 
 int dosver; /* 0=none 1=dos33 2=pdos */
 
@@ -71,11 +72,31 @@ void CPUReset(void)
   RamWrite = 1;    /* Write RAM           */
   Bank2Enable = 0; /* Bank 1 selected     */
   Rsoftswitches();
+  CPUInterrupt(0); /* clear the IRQ line */
 
   /* Set PPC to pointer at $FFFC: */
   PPC = MegaGetMem(0xfffc) + MegaGetMem(0xfffd) * 0x0100;
 
   /* Should execute instructions forever after this */
+}
+
+/* return the number of cycles executed */
+uint64_t CPUCycles(void)
+{
+  return total_cycles;
+}
+
+/* the IRQ line */
+int irq_raised = 0;
+/* Note: cannot raise an IRQ when one is pending */
+int CPUPendingIrq(void)
+{
+  return irq_raised;
+}
+/* raise or clear the IRQ line */
+void CPUInterrupt(int assert)
+{
+  irq_raised = assert;
 }
 
 /* This internal routine pushes a byte onto the stack */
@@ -357,7 +378,6 @@ void CPUExecute(void)
   register int Vtmp;   /* Scratch: for correct overflow calcs */
 
   /* do prodos stuff */
-
   if ((PPC == 0xc780) && (slotcxROM == 0))
   {
     prodos();
@@ -370,12 +390,10 @@ void CPUExecute(void)
   };
 
   /* do RWTS emulation */
-
   if ((PPC == 0xbd00) && (dosver == 1))
     dos33();
 
   /* handle pr#6 and pr#7 */
-
   if ((PPC == 0xc600) && (slotcxROM == 0))
   {
     dosver = 1;
@@ -387,14 +405,34 @@ void CPUExecute(void)
     bootprodos();
   };
 
+  /* If the IRQ line is active and the I bit is clear */
+  if (CPUPendingIrq() && (!_getI_))
+  {
+    /* push PPC high,low */
+    _push_((BYTE)(PPC / 0x0100));
+    _push_((BYTE)(PPC % 0x0100));
+    /* push P (B and I are clear) */
+    _push_(P & (~0x10));
+    /* set I and clear D */
+    _setI_(1);
+    _setD_(0); /* Note: this is a 65C02 thing */
+    /* get the PPC from $FFFE */
+    PPC = MegaGetMem(0xfffe) + (MegaGetMem(0xffff) * 0x100);
+
+    /* The IRQ handler must clear the IRQ line... */
+  }
+
   opcode = MegaGetMem(PPC++);
   PPC &= 0xffff;
 
+  uint64_t num_cycles = cycles[opcode & 0xff];
+  total_cycles += num_cycles;
+
   /* do the joystick counter... */
   if (PDL0 > 0)
-    PDL0 = PDL0 - cycles[opcode & 0xff];
+    PDL0 = PDL0 - num_cycles;
   if (PDL1 > 0)
-    PDL1 = PDL1 - cycles[opcode & 0xff];
+    PDL1 = PDL1 - num_cycles;
 
   switch (opcode)
   {

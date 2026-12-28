@@ -885,43 +885,38 @@ void Debugger(void)
       DBG_REFRESH();
       scancnt = DBG_GETSTR(buffer);
 
-      FILE *fnew = open_disk_image(buffer, &is_prodos_order, &nsectors);
-      if (fnew == NULL)
+      Disk temp;
+      if (open_disk_image(buffer, &temp) < 0)
         break;
-      fclose(fnew);
+      close_disk_image(&temp);
 
       (void)WRAP_PRINTF("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
       DBG_REFRESH();
       scancnt = DBG_GETSTR(bf);
       if (bf[0] == '1')
       {
-        if (disk1) fclose(disk1);
-        disk1 = open_disk_image(buffer, &disk1_po_order, &disk1_sectors);
-        (void)rewind(disk1);
+        close_disk_image(&s7d1);
+        open_disk_image(buffer, &s7d1);
       }
       else if (bf[0] == '2')
       {
-        if (s6d1) fclose(s6d1);
-        s6d1 = open_disk_image(buffer, &s6d1_po_order, &s6d1_sectors);
-        (void)rewind(s6d1);
+        close_disk_image(&s6d1);
+        open_disk_image(buffer, &s6d1);
       }
       else if (bf[0] == '3')
       {
-        if (s6d2) fclose(s6d2);
-        s6d2 = open_disk_image(buffer, &s6d2_po_order, &s6d2_sectors); 
-        (void)rewind(s6d2);
+        close_disk_image(&s6d2);
+        open_disk_image(buffer, &s6d2);
       }
       else if (bf[0] == '4')
       {
-        if (s5d1) fclose(s5d1);
-        s5d1 = open_disk_image(buffer, &s5d1_po_order, &s5d1_sectors);
-        (void)rewind(s5d1);
+        close_disk_image(&s5d1);
+        open_disk_image(buffer, &s5d1);
       }
       else if (bf[0] == '5')
       {
-        if (s5d2) fclose(s5d2);
-        s5d2 = open_disk_image(buffer, &s5d2_po_order, &s5d2_sectors); 
-        (void)rewind(s5d2);
+        close_disk_image(&s5d2);
+        open_disk_image(buffer, &s5d2);
       }
       MegaQuitDetect = 0;
       done = 0;

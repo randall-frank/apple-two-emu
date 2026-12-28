@@ -79,8 +79,8 @@ RO_ASSETS = [
 # Writable disk images are only seeded into bin/ when missing so local
 # emulator writes are never clobbered on rebuild or removed by scons -c.
 DISK_IMAGES = [
-    os.path.join('disks', 'PRODOS.IMAGE.D1.po'),
-    os.path.join('disks', 'PRODOS.IMAGE.D2.po'),
+    os.path.join('disks', 's7d1.po'),
+    os.path.join('disks', 's7d2.po'),
     os.path.join('disks', 's6d1.po'),
     os.path.join('disks', 's6d2.po'),
     os.path.join('disks', 's5d1.po'),

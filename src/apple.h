@@ -84,24 +84,19 @@ extern int PDL1;
 extern float paddle0;   /* current paddle positions [0,1] */
 extern float paddle1;
 
-extern FILE *disk1;
-extern int disk1_sectors ;
-extern int disk1_po_order;
-extern FILE *disk2;  
-extern int disk2_sectors;
-extern int disk2_po_order;
-extern FILE *s6d1;
-extern int s6d1_sectors;
-extern int s6d1_po_order;
-extern FILE *s6d2;
-extern int s6d2_sectors;
-extern int s6d2_po_order;
-extern FILE *s5d1;
-extern int s5d1_sectors;
-extern int s5d1_po_order;
-extern FILE *s5d2;
-extern int s5d2_sectors;
-extern int s5d2_po_order;
+typedef struct {
+    FILE *fp;
+    int sectors;
+    int po_order;
+    char filename[512];
+} Disk;
+
+extern Disk s7d1;
+extern Disk s7d2;
+extern Disk s6d1;
+extern Disk s6d2;
+extern Disk s5d1;
+extern Disk s5d2;
 
 extern BYTE MegaRand;
 extern BYTE MegaLastKey;
@@ -133,6 +128,9 @@ extern void bootprodos(void);
 extern void CPUShutDown(void);
 extern void CPUReset(void);
 extern void CPUExecute(void);
+extern void CPUInterrupt(int assert);
+extern int CPUPendingIrq(void);
+extern uint64_t CPUCycles(void);
 
 #ifdef USE_GL
 /* Graphics globals */
@@ -162,4 +160,5 @@ extern int writestate;
 extern int area[256];
 extern int modetable[8][64];
 extern void speedinit(void);
-extern FILE *open_disk_image(const char *filename, int *is_prodos_order, int *nsectors);
+extern int open_disk_image(const char *filename, Disk *disk);
+extern int close_disk_image(Disk *disk);
