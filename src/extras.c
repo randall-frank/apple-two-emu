@@ -63,7 +63,7 @@ void dounix(void)
 	{
 	case 00: /* read from UNIX */
 			 /* open the file */
-		iofile = fopen(filename, "r");
+		iofile = fopen(filename, "rb");
 		if (iofile == 0)
 			return;
 		(void)fseek(iofile, faddr, 0);
@@ -91,7 +91,7 @@ void dounix(void)
 			buffer[j] = MMemory[i++] & 0xff;
 		}
 		/* open the file */
-		iofile = fopen(filename, "w");
+		iofile = fopen(filename, "wb");
 		if (iofile == 0)
 			return;
 		(void)fseek(iofile, faddr, 0);

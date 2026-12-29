@@ -1,18 +1,16 @@
 #include "apple.h"
-#ifdef USE_GL
-#define DBG_PUTS(s) printf("%s", (s))
-#define DBG_REFRESH()
-#define DBG_GETSTR(b) scanf("%s", (b))
-#else
+
+#ifndef USE_GL
 #ifdef USE_NCURSES
 #include <ncurses.h>
 #else
 #include <curses.h>
 #endif
-#define DBG_PUTS(s) addstr(s)
-#define DBG_REFRESH() refresh()
-#define DBG_GETSTR(b) getstr(b)
 #endif
+
+#define DBG_GETSTR(b, l) local_getstr((b), (l))
+#define DBG_PUTS(s) local_putstr((s))
+#define DBG_REFRESH() local_refresh()
 
 int DebugSingle;
 int DebugTrace;
@@ -816,6 +814,7 @@ void Debugger(void)
   echo();
   nl();
   move(0, 0);
+  curs_set(1);
   def_prog_mode();
   endwin();
 #endif
@@ -840,8 +839,7 @@ void Debugger(void)
   {
     WRAP_PRINTF("DBG> ");
     DBG_REFRESH();
-    scancnt = DBG_GETSTR(buffer);
-
+    DBG_GETSTR(buffer, sizeof(buffer));
     switch (buffer[0])
     {
     case '?': /* help */
@@ -863,8 +861,8 @@ void Debugger(void)
 
       WRAP_PRINTF("Filename: ");
       DBG_REFRESH();
-      scancnt = DBG_GETSTR(buffer);
-      if ((fp = fopen(buffer, "r")) == NULL)
+      DBG_GETSTR(buffer, sizeof(buffer));
+      if ((fp = fopen(buffer, "rb")) == NULL)
         break;
       while ((ch = fgetc(fp)) != EOF)
         MegaPutMem(addr++, (BYTE)ch);
@@ -883,7 +881,7 @@ void Debugger(void)
 
       (void)WRAP_PRINTF("New floppy filename: ");
       DBG_REFRESH();
-      scancnt = DBG_GETSTR(buffer);
+      DBG_GETSTR(buffer, sizeof(buffer));
 
       Disk temp = {0};
       if (open_disk_image(buffer, &temp) < 0)
@@ -892,7 +890,7 @@ void Debugger(void)
 
       (void)WRAP_PRINTF("1-s7d1 2-s6d1 3-s6d2 4-s5d1 5-s5d2: ");
       DBG_REFRESH();
-      scancnt = DBG_GETSTR(bf);
+      DBG_GETSTR(bf, sizeof(bf));
       if (bf[0] == '1')
       {
         close_disk_image(&s7d1);
@@ -925,7 +923,7 @@ void Debugger(void)
     case 't': /* trace file */
       (void)WRAP_PRINTF("Filename: ");
       DBG_REFRESH();
-      scancnt = DBG_GETSTR(buffer);
+      DBG_GETSTR(buffer, sizeof(buffer));
       if ((DebugFile = fopen(buffer, "w")) == NULL)
         break;
       DebugTrace = 1;
@@ -934,6 +932,7 @@ void Debugger(void)
       break;
     case 'd': /* boot dos 3.3 */
       dosver = 1;
+      CPUReset();
       bootdos33();
       RamRead = 0;
       MegaQuitDetect = 0;
@@ -941,6 +940,7 @@ void Debugger(void)
       break;
     case 'p': /* boot ProDOS */
       dosver = 2;
+      CPUReset();
       bootprodos();
       RamRead = 0;
       MegaQuitDetect = 0;
@@ -968,13 +968,63 @@ void Debugger(void)
       break;
     default:
       MegaQuitDetect = 0;
+      break;
     }
   }
+
 traceout:
 #ifndef USE_GL
   noecho();
   nonl();
   reset_prog_mode();
+  refresh();
+  curs_set(0);
+#endif
+  return;
+}
+
+void local_sleep(int s)
+{
+#ifdef _WIN32
+  Sleep(1000 * s);
+#else
+  sleep(s);
+#endif
+}
+
+void local_getstr(char *buffer, int len)
+{
+  buffer[0] = '\0';
+  buffer[len - 1] = '\0';
+#ifdef USE_GL
+  if (fgets(buffer, len - 1, stdin) != NULL)
+  {
+    char *p = strchr(buffer, '\n');
+    if (p)
+      *p = '\0';
+    p = strchr(buffer, '\r');
+    if (p)
+      *p = '\0';
+  }
+#else
+  getstr(buffer);
+#endif
+}
+
+void local_putstr(char *buffer)
+{
+#ifdef USE_GL
+  printf("%s", buffer);
+#else
+  addstr(buffer);
+#endif
+}
+
+void local_refresh(void)
+{
+#ifdef USE_GL
+  fflush(stdout);
+#else
   refresh();
 #endif
 }

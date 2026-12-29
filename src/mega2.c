@@ -428,6 +428,7 @@ BYTE MegaGetMem(register ADDR addr)
     return (BYTE)(data & 0xff);
     break;
   }
+  return 0;
 }
 
 /**************************************************************************/
@@ -976,7 +977,7 @@ int close_disk_image(Disk *disk)
 
 int open_disk_image(const char *filename, Disk *disk)
 {
-  FILE *f = fopen(filename, "r+");
+  FILE *f = fopen(filename, "rb+");
   if (!f)
   {
     WRAP_PRINTF("Unable to open %s for r/w access\n", filename);

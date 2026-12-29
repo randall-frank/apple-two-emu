@@ -10,9 +10,10 @@
 #   scons -h           - show build options
 
 import os
+import platform
 import shlex
 import shutil
-
+         
 # ---------------------------------------------------------------------------
 # Build options
 # ---------------------------------------------------------------------------
@@ -121,6 +122,29 @@ if base_env['ldflags']:
 
 base_env.Append(CPPPATH=['src'])
 
+# Pick up a local SDL3 build
+if platform.system().startswith("Wind"):
+    sdl_dir =  os.path.join(os.getcwd(), "SDL3")
+    if os.path.isdir(sdl_dir):
+        base_env.Append(
+            CPPPATH=[os.path.join(sdl_dir, 'include')],
+            LIBPATH=[os.path.join(sdl_dir, 'lib', 'x64')],
+            LIBS=['SDL3'],  # SCons automatically resolves this to SDL3.lib
+
+        )   
+    curs_dir =  os.path.join(os.getcwd(), "pdcurses")
+    if os.path.isdir(sdl_dir):
+        base_env.Append(
+            CPPPATH=[os.path.join(curs_dir, 'include')],
+            LIBPATH=[os.path.join(curs_dir, 'lib', 'x64')],
+            LIBS=['pdcurses'],  # SCons automatically resolves this to pdcurses.lib
+        )
+    base_env.Append(
+        # Optional: Use '/SUBSYSTEM:WINDOWS' if you don't want a console window popping up
+        LINKFLAGS=['/SUBSYSTEM:CONSOLE'],
+        CPPDEFINES=['_WIN32']
+    )
+           
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

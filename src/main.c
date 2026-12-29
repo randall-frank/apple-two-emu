@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
   {
     /* start in apple //e mode */
     D0FILE = "CDROM";
-    if ((fp = fopen(D0FILE, "r")) == NULL)
+    if ((fp = fopen(D0FILE, "rb")) == NULL)
     {
       MegaShutDown();
       fprintf(stderr, "Unable to read the file: CDROM\n");
@@ -113,11 +113,12 @@ int main(int argc, char *argv[])
     Rom[0xfab5 - 0xc000] = 0xc1;
 
   /* Make sure banner message is seen: */
-  sleep(1);
+  local_sleep(1);
 
   /* Initialize the emulation: */
 #ifndef USE_GL
   initscr();
+  curs_set(0);
 #endif
 #ifdef USE_GL
   init_graphics();

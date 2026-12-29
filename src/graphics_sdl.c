@@ -15,6 +15,8 @@
 #include "apple.h"
 #include <SDL3/SDL.h>
 
+#include "icon_image.h"
+
 /* Display geometry */
 #define SCREEN_W 560
 #define SCREEN_W_RAW 280
@@ -298,6 +300,22 @@ static SDL_Cursor *create_standard_arrow_cursor(void)
     return SDL_CreateCursor(arrow_data, arrow_mask, 16, 16, 0, 0);
 }
 
+void set_icon_from_pixels(SDL_Window *window, const uint8_t *pixels, int width, int height)
+{
+    SDL_Surface *icon = SDL_CreateSurfaceFrom(
+        width,
+        height,
+        SDL_PIXELFORMAT_RGBA32,
+        (void*)pixels,
+        width * 4);
+
+    if (icon)
+    {
+        SDL_SetWindowIcon(window, icon);
+        SDL_DestroySurface(icon);
+    }
+}
+
 void init_graphics(void)
 {
     char title[128];
@@ -330,6 +348,8 @@ void init_graphics(void)
     {
         SDL_SetCursor(the_cursor);
     }
+
+    set_icon_from_pixels(window, icon_pixel_data, ICON_PIXEL_DATA_WIDTH, ICON_PIXEL_DATA_HEIGHT);
 
     renderer = SDL_CreateRenderer(window, NULL);
     if (renderer == NULL)
@@ -848,3 +868,5 @@ void grHGR(ADDR addr, BYTE data)
         }
     }
 }
+
+

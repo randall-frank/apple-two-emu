@@ -15,12 +15,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include <stdint.h>
 
 #ifndef isalpha
 #include <ctype.h>
 #endif
+
+#ifndef _WIN32
+
+#include <unistd.h>
 
 #ifdef USE_GL
 #ifndef CBREAK
@@ -34,6 +37,8 @@
 
 #ifndef O_NDELAY
 #include <fcntl.h>
+#endif
+
 #endif
 
 #define BYTE unsigned char
@@ -162,3 +167,8 @@ extern int modetable[8][64];
 extern void speedinit(void);
 extern int open_disk_image(const char *filename, Disk *disk);
 extern int close_disk_image(Disk *disk);
+
+extern void local_sleep(int s);
+extern void local_putstr(char *buffer);
+extern void local_getstr(char *buffer, int len);
+extern void local_refresh(void);
