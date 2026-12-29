@@ -275,10 +275,10 @@ void MegaPutMem(register ADDR addr, register BYTE byte)
   case 0:
     MMemory[addr] = byte;
     rbank = 0;
-    if (area[addr >> 8] == 2)
+    if (area[addr >> 8] == RAM_PAGES_TEXT)
       Put0400(addr, byte, rbank);
 #ifdef USE_GL
-    if ((area[addr >> 8] == 3) || (area[addr >> 8] == 4))
+    if ((area[addr >> 8] == RAM_PAGES_HGR1) || (area[addr >> 8] == RAM_PAGES_HGR2))
       grHGR(addr, byte);
 #endif
     return;
@@ -286,7 +286,7 @@ void MegaPutMem(register ADDR addr, register BYTE byte)
   case 1:
     AMemory[addr] = byte;
     rbank = 1;
-    if (area[addr >> 8] == 2)
+    if (area[addr >> 8] == RAM_PAGES_TEXT)
       Put0400(addr, byte, rbank);
     return;
     break;
@@ -446,25 +446,14 @@ int CAcount;
 /* Get keyboard data in low 7 bits. Msb indicates if hit since last C010: */
 BYTE GetC000(ADDR addr)
 {
-  register int fflags;
-  char data = '*';
+  char data = '\0';
 
   switch (addr & 0x000F)
   {
   case 0x00:
 #ifndef USE_GL
-    /* Set nonblocking input: */
-    fflags = fcntl(0, F_GETFL, 0);
-    (void)fcntl(0, F_SETFL, fflags | O_NDELAY);
-
-    /* See if a key was pressed.  If yes, update and set hi bit; */
-    /* else, leave keyboard latch with last value: */
-    if (read(0, &data, 1) > 0)
-      MegaLastKey = (int)data | 0x80;
-
-    /* Reset nonblocking input: */
-    (void)fcntl(0, F_SETFL, fflags);
-
+    /* Update MegaLastKey */
+    data = local_console_check_char();
     if (MegaLastKey >= 0x80)
     {
       if ((CAcount == 0) && (data == MEGAQUITKEY)) /* a first ctrl-A */

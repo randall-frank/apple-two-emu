@@ -1028,3 +1028,33 @@ void local_refresh(void)
   refresh();
 #endif
 }
+
+char local_console_check_char(void)
+{
+  char data = '\0';
+#ifndef USE_GL
+#ifndef _WIN32
+  register int fflags;
+
+  /* Set nonblocking input: */
+  fflags = fcntl(0, F_GETFL, 0);
+  (void)fcntl(0, F_SETFL, fflags | O_NDELAY);
+
+  /* See if a key was pressed.  If yes, update and set hi bit; */
+  /* else, leave keyboard latch with last value: */
+  if (read(0, &data, 1) > 0)
+    MegaLastKey = (int)data | 0x80;
+
+  /* Reset nonblocking input: */
+  (void)fcntl(0, F_SETFL, fflags);
+
+#else
+  if (WinGetPendingKey(&data))
+  {
+    MegaLastKey = (int)data | 0x80;
+  }
+
+#endif
+#endif
+  return data;
+}

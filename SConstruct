@@ -124,6 +124,7 @@ base_env.Append(CPPPATH=['src'])
 
 # Pick up a local SDL3 build
 if platform.system().startswith("Wind"):
+    COMMON_SRC.append('win32_funcs.c')
     sdl_dir =  os.path.join(os.getcwd(), "SDL3")
     if os.path.isdir(sdl_dir):
         base_env.Append(
@@ -137,7 +138,7 @@ if platform.system().startswith("Wind"):
         base_env.Append(
             CPPPATH=[os.path.join(curs_dir, 'include')],
             LIBPATH=[os.path.join(curs_dir, 'lib', 'x64')],
-            LIBS=['pdcurses'],  # SCons automatically resolves this to pdcurses.lib
+            LIBS=['User32', 'advapi32']
         )
     base_env.Append(
         # Optional: Use '/SUBSYSTEM:WINDOWS' if you don't want a console window popping up

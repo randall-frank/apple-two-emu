@@ -193,38 +193,37 @@ void setupstates(void)
 
 void speedinit(void)
 {
-	int i;
 	/* initialize the area table */
-	for (i = 0; i < 256; i++)
+	for (int i = 0; i < 256; i++)
 	{
-		area[i] = 1;
+		area[i] = RAM_PAGES_NORMAL;
 		if (i < 2)
 		{ /* 0 - 1ff */
-			area[i] = 0;
+			area[i] = RAM_PAGES_ZPSTACK;
 		}
 		else if ((i >= 4) && (i < 8))
 		{ /* 400 - 7ff */
-			area[i] = 2;
+			area[i] = RAM_PAGES_TEXT;
 		}
 		else if ((i >= 0x20) && (i < 0x40))
 		{ /* 2000 - 3fff */
-			area[i] = 3;
+			area[i] = RAM_PAGES_HGR1;
 		}
 		else if ((i >= 0x40) && (i < 0x60))
 		{ /* 4000 - 5fff */
-			area[i] = 4;
+			area[i] = RAM_PAGES_HGR2;
 		}
 		else if ((i >= 0xc0) && (i < 0xd0))
 		{ /* c000 - cfff */
-			area[i] = 5;
+			area[i] = RAM_PAGES_CXXX;
 		}
 		else if ((i >= 0xd0) && (i < 0xe0))
 		{ /* d000 - dfff */
-			area[i] = 6;
+			area[i] = RAM_PAGES_DXXX;
 		}
 		else if (i >= 0xe0)
 		{ /* e000 - ffff */
-			area[i] = 7;
+			area[i] = RAM_PAGES_EFXXX;
 		}
 	}
 }

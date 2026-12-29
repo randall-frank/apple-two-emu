@@ -3,7 +3,7 @@
  *apple.h -- Globals' xdefs and equates for system calls for Apple ][ Emulator
  */
 
-#define A2E_VERSION  "2.10"
+#define A2E_VERSION  "2.20"
 
 
 /* Character which ends the emulation: */
@@ -52,13 +52,11 @@
 
 
 /* 6502 Globals: */
-
 extern int A,X,Y,P,S;
 extern ADDR PPC;
 
 
 /* Emulation Globals: */
-
 extern BYTE MMemory[];
 extern BYTE AMemory[];
 extern BYTE Rom[];
@@ -89,6 +87,7 @@ extern int PDL1;
 extern float paddle0;   /* current paddle positions [0,1] */
 extern float paddle1;
 
+/* Disk image structure */
 typedef struct {
     FILE *fp;
     int sectors;
@@ -110,7 +109,6 @@ extern int DebugSingle;
 extern int DebugTrace;
 extern ADDR DebugBreak;
 extern int BeepNoise; 
-
 
 /* Apple ROM Contents: */
 
@@ -162,13 +160,27 @@ extern void dounix(void);
 extern void setupstates(void);
 extern int readstate;
 extern int writestate;
-extern int area[256];
 extern int modetable[8][64];
 extern void speedinit(void);
+
+#define RAM_PAGES_ZPSTACK 0
+#define RAM_PAGES_NORMAL  1
+#define RAM_PAGES_TEXT    2
+#define RAM_PAGES_HGR1    3
+#define RAM_PAGES_HGR2    4
+#define RAM_PAGES_CXXX    5
+#define RAM_PAGES_DXXX    6
+#define RAM_PAGES_EFXXX   7
+extern int area[256];  /* page classification table */
+
 extern int open_disk_image(const char *filename, Disk *disk);
 extern int close_disk_image(Disk *disk);
 
+/* Platform specific functions */
 extern void local_sleep(int s);
 extern void local_putstr(char *buffer);
 extern void local_getstr(char *buffer, int len);
 extern void local_refresh(void);
+extern char local_console_check_char(void);
+
+extern int WinGetPendingKey(char *data);
