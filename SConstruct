@@ -6,13 +6,17 @@
 #   scons apple2eg     - build graphics version only (aliases: gl, sdl)
 #   scons all          - build both versions and stage into bin/
 #   scons stage        - stage executables, ROM, and disk images into bin/
+#   scons release      - build, stage, and archive bin/ (.zip on Windows, .tgz otherwise)
 #   scons -c           - clean build artifacts
 #   scons -h           - show build options
 
 import os
 import platform
+import re
 import shlex
 import shutil
+import tarfile
+import zipfile
          
 # ---------------------------------------------------------------------------
 # Build options
@@ -67,6 +71,9 @@ COMMON_SRC = [
     'extras.c',
 ]
 
+if platform.system().startswith("Wind"):
+    COMMON_SRC.append('win32_funcs.c')    
+
 GRAPHICS_SRC = [
     'graphics_sdl.c',
     # Old IrisGL version: 'graphics.c',
@@ -86,6 +93,9 @@ DISK_IMAGES = [
     os.path.join('disks', 's6d2.po'),
     os.path.join('disks', 's5d1.po'),
     os.path.join('disks', 's5d2.po'),
+]
+
+RUNTIME_ASSETS = [    
 ]
 
 BIN_DIR = 'bin'
@@ -124,15 +134,15 @@ base_env.Append(CPPPATH=['src'])
 
 # Pick up a local SDL3 build
 if platform.system().startswith("Wind"):
-    COMMON_SRC.append('win32_funcs.c')
     sdl_dir =  os.path.join(os.getcwd(), "SDL3")
     if os.path.isdir(sdl_dir):
         base_env.Append(
             CPPPATH=[os.path.join(sdl_dir, 'include')],
             LIBPATH=[os.path.join(sdl_dir, 'lib', 'x64')],
             LIBS=['SDL3'],  # SCons automatically resolves this to SDL3.lib
-
-        )   
+        )
+        sdl_dll = os.path.join(sdl_dir, 'lib', 'x64', 'SDL3.dll')
+        RUNTIME_ASSETS.append(sdl_dll) 
     curs_dir =  os.path.join(os.getcwd(), "pdcurses")
     if os.path.isdir(sdl_dir):
         base_env.Append(
@@ -226,11 +236,11 @@ def stage_common_assets(env):
     """Install read-only assets and seed missing writable disk images into bin/."""
     staged = []
 
-    for src in RO_ASSETS:
-        if os.path.exists(src):
-            staged.extend(env.Install(BIN_DIR, src))
+    filelist = DISK_IMAGES
+    filelist.extend(RO_ASSETS)
+    filelist.extend(RUNTIME_ASSETS)
 
-    for src in DISK_IMAGES:
+    for src in filelist:
         if not os.path.exists(src):
             continue
         dst = os.path.join(BIN_DIR, os.path.basename(src))
@@ -242,6 +252,41 @@ def stage_common_assets(env):
     return staged
 
 
+def read_version(header_path):
+    """Extract A2E_VERSION from src/apple.h."""
+    try:
+        with open(header_path, 'r', encoding='utf-8') as fp:
+            match = re.search(r'#define\s+A2E_VERSION\s+"([^"]+)"', fp.read())
+            if match:
+                return match.group(1)
+    except OSError:
+        pass
+    return 'dev'
+
+
+def create_release_archive(target, source, env):
+    """Archive the bin/ directory (.zip on Windows, .tgz on other platforms)."""
+    archive_path = str(target[0])
+    bin_dir_abs = Dir('#{}'.format(BIN_DIR)).abspath
+
+    if not os.path.isdir(bin_dir_abs):
+        print('ERROR: {} directory does not exist.'.format(BIN_DIR))
+        return 1
+
+    if archive_path.lower().endswith('.zip'):
+        with zipfile.ZipFile(archive_path, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+            for root, _, files in os.walk(bin_dir_abs):
+                for name in sorted(files):
+                    full_path = os.path.join(root, name)
+                    rel_path = os.path.relpath(full_path, bin_dir_abs).replace(os.sep, '/')
+                    zf.write(full_path, '{}/{}'.format(BIN_DIR, rel_path))
+    else:
+        with tarfile.open(archive_path, 'w:gz') as tf:
+            tf.add(bin_dir_abs, arcname=BIN_DIR)
+
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Target selection
 # ---------------------------------------------------------------------------
@@ -249,7 +294,13 @@ def stage_common_assets(env):
 skip_config = base_env.GetOption('clean') or base_env.GetOption('help')
 cli_targets = set(COMMAND_LINE_TARGETS)
 
-build_all = (len(cli_targets) == 0) or ('all' in cli_targets) or ('stage' in cli_targets)
+want_release = 'release' in cli_targets
+build_all = (
+    (len(cli_targets) == 0)
+    or ('all' in cli_targets)
+    or ('stage' in cli_targets)
+    or want_release
+)
 want_curses = build_all or ('apple2e' in cli_targets) or ('curses' in cli_targets)
 want_gl = (
     build_all
@@ -258,7 +309,7 @@ want_gl = (
     or ('sdl' in cli_targets)
 )
 
-do_stage = base_env['stage'] or ('stage' in cli_targets)
+do_stage = base_env['stage'] or ('stage' in cli_targets) or want_release
 common_staged = stage_common_assets(base_env) if do_stage else []
 
 staged_all = list(common_staged)
@@ -351,6 +402,23 @@ if want_gl:
 
 if do_stage:
     Alias('stage', staged_all)
+
+if want_release:
+    is_windows = platform.system().startswith('Wind')
+    version = read_version(os.path.join('src', 'apple.h'))
+    os_name = 'windows' if is_windows else platform.system().lower()
+    arch = platform.machine().lower() or 'unknown'
+    ext = 'zip' if is_windows else 'tgz'
+    archive_name = 'apple2e-{}-{}-{}.{}'.format(version, os_name, arch, ext)
+
+    release_archive = base_env.Command(
+        archive_name,
+        [],
+        Action(create_release_archive, 'Creating release archive $TARGET'),
+    )
+    base_env.Depends(release_archive, staged_all)
+    base_env.AlwaysBuild(release_archive)
+    Alias('release', release_archive)
 
 Alias('all', all_targets)
 Default(all_targets)

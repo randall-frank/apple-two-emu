@@ -76,8 +76,6 @@ Clone the repo and build it completely with:
    ./apple2eg
 
 
-On most systems make should run ok. 
-
 One file is needed for the emulator to run.  That is a copy of the CDROM 
 from an enhanced //e.  ROMs from //c, unenhanced //e, and ][+ machines 
 will NOT work.  Instructions on preparing the files are included at the end of 
@@ -144,7 +142,7 @@ Debugger Commands
 - ? (or h): This list
 
 
-Graphics (SDL) version specifics
+Graphics (SDL) Version Specifics
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 This information is specific to the graphics version of the
@@ -240,8 +238,8 @@ longer necessary as the arrow keys are mapped correctly and mouse buttons map to
 the apple keys.
 
 
-Obtain the needed CDROM file
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Obtain the CDROM File
+^^^^^^^^^^^^^^^^^^^^^
 
    1) Boot your //e into PRODOS
    2) Get the CDROM file with the following commands:
@@ -342,16 +340,16 @@ via timing.  The rate of update is controlled
 via the SDL event loop (every REFRESH_INTERVAL_MS milliseconds). 
 In the long run, the update needs to be moved into a thread, but
 that work would only be done if the CPU execution were made cycle
-accurate (same work needed to support proper audio)/
+accurate (same work needed to support proper audio).
 
 
 TODO
 ----
 
-- Rework the SDL implementation to use threads, cycle accurate timing, sound
+- Rework the SDL implementation to use threads, cycle accurate timing & sound
 - Add support for write protected disk images and DOS33 images with volume numbers
 - Add 2IMG file format support
-- Support file dialogs
+- Support standard file dialogs (SDL3)
 
 License
 -------

@@ -3,7 +3,7 @@
  *apple.h -- Globals' xdefs and equates for system calls for Apple ][ Emulator
  */
 
-#define A2E_VERSION  "2.20"
+#define A2E_VERSION  "2.30"
 
 
 /* Character which ends the emulation: */
