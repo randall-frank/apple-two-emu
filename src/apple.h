@@ -182,5 +182,10 @@ extern void local_putstr(char *buffer);
 extern void local_getstr(char *buffer, int len);
 extern void local_refresh(void);
 extern char local_console_check_char(void);
+extern void local_usleep(uint64_t usec);
+extern uint64_t local_uticks(void);
 
+/* Windows specific functions */
 extern int WinGetPendingKey(char *data);
+extern uint64_t WinUTicks(void);
+extern void WinUSleep(uint64_t microseconds);

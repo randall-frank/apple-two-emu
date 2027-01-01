@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <stdint.h>
 
 /* Windows functions used for console key checks when in curses mode */
 int CheckForKeyPress(KEY_EVENT_RECORD *outKeyEvent)
@@ -46,4 +47,38 @@ int WinGetPendingKey(char *data)
         return 1;
     }
     return 0;
+}
+
+void WinUSleep(uint64_t microseconds)
+{
+    LARGE_INTEGER freq, start, current;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+
+    // Calculate target ticks
+    uint64_t target_ticks = (microseconds * freq.QuadPart) / 1000000ULL;
+
+    while (1)
+    {
+        QueryPerformanceCounter(&current);
+        if ((uint64_t)(current.QuadPart - start.QuadPart) >= target_ticks)
+        {
+            break;
+        }
+        _mm_pause(); // Hint to the CPU that this is a spin-wait loop
+    }
+}
+
+uint64_t WinUTicks(void)
+{
+    static LARGE_INTEGER frequency = {0};
+    if (frequency.QuadPart == 0)
+    {
+        QueryPerformanceFrequency(&frequency);
+    }
+
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+
+    return (counter.QuadPart * 1000000ULL) / frequency.QuadPart;
 }

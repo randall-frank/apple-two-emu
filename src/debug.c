@@ -8,6 +8,10 @@
 #endif
 #endif
 
+#ifndef _WIN32
+#include <time.h>
+#endif
+
 #define DBG_GETSTR(b, l) local_getstr((b), (l))
 #define DBG_PUTS(s) local_putstr((s))
 #define DBG_REFRESH() local_refresh()
@@ -829,7 +833,11 @@ void Debugger(void)
   DebugDisasm(out);
   if (!DebugTrace && !DebugSingle)
   {
-    WRAP_PRINTF("Apple //e Emulator %s: Debugger\n", A2E_VERSION);
+#ifdef _WIN32
+    WRAP_PRINTF("Apple //e Emulator %s: Debugger (%llu cycles)\n", A2E_VERSION, CPUCycles());
+#else
+    WRAP_PRINTF("Apple //e Emulator %s: Debugger (%lu cycles)\n", A2E_VERSION, CPUCycles());
+#endif
   }
 
   if (DebugTrace)
@@ -1057,4 +1065,24 @@ char local_console_check_char(void)
 #endif
 #endif
   return data;
+}
+
+void local_usleep(uint64_t usec)
+{
+#ifdef _WIN32
+  WinUSleep(usec);
+#else
+  usleep(usec);
+#endif
+}
+
+uint64_t local_uticks(void)
+{
+#ifdef _WIN32
+  return WinUTicks();
+#else
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)ts.tv_nsec / 1000ULL;
+#endif
 }
